@@ -97,10 +97,19 @@ XR12_MOCK="true" python3 run.py
 AudioControl/
 ├── app/
 │   ├── config.py         # Network & mixer configuration
+│   ├── auth.py           # PIN login and session cookie
 │   ├── models.py         # Pydantic schemas (ChannelState, MainState, etc.)
-│   ├── osc.py            # Pure-Python OSC 1.0 packet encoder/decoder & dB math
-│   ├── xr12_client.py    # Asyncio UDP transport, keepalive & state controller
 │   ├── main.py           # FastAPI application, REST endpoints & WebSocket server
+│   ├── devices/          # Network drivers for the booth hardware
+│   │   ├── xr12/
+│   │   │   ├── client.py   # XR12 asyncio UDP transport, keepalive & state controller
+│   │   │   └── osc.py      # Pure-Python OSC 1.0 packet encoder/decoder & dB math
+│   │   └── gostream/
+│   │       ├── client.py   # Osee GoStream async TCP client & state tracking
+│   │       └── protocol.py # GoStream Protocol (GSP) packet encoding/decoding
+│   ├── services/
+│   │   ├── hymn_service.py # Hymn selection, scroll events & history
+│   │   └── ppt_service.py  # PowerPoint / window control on the booth PC
 │   ├── static/
 │   │   ├── css/style.css # Professional dark console styling
 │   │   └── js/app.js     # Touch-friendly faders, WebSocket client & UI sync

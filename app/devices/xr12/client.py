@@ -10,7 +10,7 @@ import time
 from typing import Callable, Dict, List, Optional, Set
 
 from app.models import ChannelState, MainState, MixerFullState, MixerStatus
-from app.osc import (
+from .osc import (
     build_osc_message,
     db_to_fader,
     fader_to_db,

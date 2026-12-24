@@ -6,7 +6,7 @@ import asyncio
 import pytest
 from starlette.testclient import TestClient
 
-from gostream_app.protocol import (
+from app.devices.gostream.protocol import (
     CommandType,
     GoStreamCommand,
     GoStreamSource,
@@ -17,7 +17,7 @@ from gostream_app.protocol import (
     decode_packet,
     encode_packet,
 )
-from gostream_app.client import OseeGoStreamClient, normalize_source
+from app.devices.gostream.client import OseeGoStreamClient, normalize_source
 
 
 # =============================================================================

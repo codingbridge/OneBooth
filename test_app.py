@@ -23,7 +23,7 @@ from app import auth
 from app.main import app, xr12
 from app.services.hymn_service import hymn_service
 from app.services.ppt_service import DISPLAY_WINDOW_TITLE, ppt_service
-from app.osc import (
+from app.devices.xr12.osc import (
     build_osc_message,
     db_to_fader,
     fader_to_db,

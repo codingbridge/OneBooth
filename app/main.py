@@ -57,8 +57,8 @@ from app.models import (
 )
 from app.services.hymn_service import hymn_service
 from app.services.ppt_service import PPT_COM_METHODS, ppt_service
-from app.xr12_client import XR12Client
-from gostream_app.client import OseeGoStreamClient
+from app.devices.xr12 import XR12Client
+from app.devices.gostream import OseeGoStreamClient
 
 logger = logging.getLogger("AudioControl")
 logging.basicConfig(level=logging.INFO)
