@@ -1,164 +1,276 @@
-# TCAT Audio & Media Control Web Application (Behringer XR12 + PPT + Hymns)
+# OneBooth
 
-A modern, responsive, high-performance unified console to control the **Behringer XR12 Digital Mixer**, **PowerPoint Presentations**, and **Hymnary Lyrics Projection**, built with **Python FastAPI**, **WebSockets**, and **Open Sound Control (OSC)** over UDP.
+One web console for the church AV booth. From the booth PC, an iPad or a phone on the same network you can:
 
-Designed for church AV sound and media operators to manage audio channels, flip presentation slides, and project hymn lyrics simultaneously from any desktop, tablet (iPad), or smartphone on port **5050**.
+- run the **Behringer XR12** mixer (6 channels plus Main LR);
+- switch the **Osee GoStream** video switcher and start or stop the live stream;
+- download this week's **PowerPoint** from Google Drive and move through the slides;
+- put **hymn lyrics** on the projector and scroll them.
 
----
-
-## Features
-
-### 🎚 1. XR12 Audio Mixing Console
-- **Main Volume on Top**: Master LR fader and `MUTE` button with calibrated `+5`, `0`, and `-5` reference marks.
-- **Channels 1 to 6 Clean Layout**: Rotary Gain Knobs, calibrated fader marks, and dedicated `MUTE` buttons.
-- **Switchable Views**: One-tap toggle between **Horizontal Columns** or **Stacked Rows**.
-- **Bidirectional WebSocket Sync**: Fader and mute adjustments sync across all open browser windows and the physical mixer in real time.
-
-### 📑 2. PowerPoint & Window Automation (Option A Tab)
-- **Auto-Download PPT**: Downloads the latest `.pptx` or `.pdf` from Google Drive and launches PowerPoint slideshow.
-- **One-Tap Window Switching**: Switch immediately to PowerPoint or Chrome Kiosk hymn projection.
-- **Slide Navigation**: First, Previous, Next, and Last slide controls via Windows COM or keystrokes.
-- **Emergency Process Termination**: Close PowerPoint and Chrome projection cleanly with one tap.
-
-### 🎵 3. Hymnary Remote & Lyrics Projection
-- **Real-Time WebSocket Sync**: Instant hymn number updates and smooth scrolling (`top`, `up`, `down`, `bottom`, and continuous hold).
-- **Fast Numeric Keypad & Presets**: Dedicated buttons for `901 聚会`, `902 读经`, `903 擘饼`, and `905 信息`.
-- **Projection Screen (`/hymn/display.html`)**: Connects over WebSocket for zero-latency lyrics display with automated polling fallback.
-- **Recent History**: Quick-recall tags for recently used hymns.
+Every open console stays in sync. A change made on the iPad shows up on the booth PC immediately, and the other way round.
 
 ---
 
-## Quick Start
+## Contents
 
-### 1. Requirements
+- [Quick start](#quick-start)
+- [Using the console](#using-the-console)
+- [Pages](#pages)
+- [Setting up the booth PC](#setting-up-the-booth-pc)
+- [Configuration](#configuration)
+- [PIN login](#pin-login)
+- [Troubleshooting](#troubleshooting)
+- [For developers](#for-developers)
 
-- Python 3.10+
-- Dependencies in `requirements.txt`
+---
 
-### 2. Run the Application
+## Quick start
 
 ```bash
-# Launch unified console on port 5050
-python3 run.py
+pip install -r requirements.txt
+python run.py
 ```
 
-Or using Uvicorn directly:
+The server starts on port **5050** and prints the addresses to open:
+
+- On the booth PC: <http://localhost:5050>
+- On an iPad or phone on the same network: `http://<booth PC IP>:5050`. The startup banner shows this address as "LAN (iPad/iOS)".
+
+The first time each browser opens the console, it asks for the **PIN**. The PIN is printed in the server log at startup (`Console PIN: ...`) and stored as `pin` in `config.json`. See [PIN login](#pin-login).
+
+To try the console without any hardware, run the mixer and switcher in mock mode:
+
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 5050
+# Windows PowerShell
+$env:XR12_MOCK="true"; $env:GOSTREAM_MOCK="true"; python run.py
+# macOS / Linux
+XR12_MOCK=true GOSTREAM_MOCK=true python run.py
 ```
-
-Open your browser at:
-- **Web UI**: [http://localhost:5050](http://localhost:5050)
-- **Hymn Projection Display**: [http://localhost:5050/hymn/display.html](http://localhost:5050/hymn/display.html)
-- **Interactive REST API Docs (Swagger)**: [http://localhost:5050/docs](http://localhost:5050/docs)
-
-To access the controller from an **iPad, tablet, or smartphone** on the same Wi-Fi, open:
-`http://<YOUR_COMPUTER_LOCAL_IP>:5050` (e.g. `http://192.168.1.50:5050`).
-
-### 3. Console PIN
-
-The control pages (`/`, `/hymn/main.html`, `/hymn/control.html`) ask for a PIN once per browser. Every command that changes something (mixer, PPT, hymn, GoStream) needs that login. The PIN is the `pin` value in `config.json`. It is generated on first run and printed in the server log at startup.
-
-- The projector display (`/hymn/display.html`), lyrics pages and read-only state endpoints work without a login.
-- To log out every device, change `pin` in `config.json` and restart.
-- After 5 wrong PINs, that device must wait 60 seconds before trying again.
-- Requests from other websites are refused. The session cookie is `SameSite=Strict`, and write requests and `/ws` check the `Origin` header.
 
 ---
 
-## Connecting to Your Behringer XR12
+## Using the console
 
-The Behringer XR12 operates in 3 networking modes (switch on the front panel):
+The top bar has three tabs: **XR12** (mixer), **GOSTREAM** (video switcher), and the **HYMN: ###** badge, which opens the PPT and hymn controls and shows the hymn currently on screen.
 
-| Network Mode | XR12 IP Address | How to Connect |
+### XR12 mixer
+
+| Control | What it does |
+| :--- | :--- |
+| **Main LR fader** | Overall volume to the room. Marks at −5, 0 and +5 dB. |
+| **Speaker button** (Main) | Mutes the room. Shows a crossed-out speaker on red while muted. |
+| **Mic button** (each channel) | Mutes that channel. Shows a crossed-out mic on red while muted. |
+| **Channel fader** | Channel level. Drag it, or use the mouse wheel for fine steps. |
+| **GAIN knob** | Preamp gain. Drag up or down. |
+| **48V** | Phantom power for condenser mics. |
+| **Channel name** | Tap to rename. The name is saved on the mixer. |
+| **Status badge** (CONNECTING / connected) | Opens the mixer IP settings. |
+| **Synchronize XR12** | Reloads every value from the mixer. |
+
+On phones, each channel's fader has its own full-width line under the buttons.
+
+### GoStream switcher
+
+| Control | What it does |
+| :--- | :--- |
+| **CAM 1 / CAM 2** | Cuts the program output to that camera. |
+| **PiP** on/off, position, size | Picture-in-picture overlay. The overlay automatically shows the camera that is *not* on program. |
+| **STREAM** beacon | Starts the live stream. Stopping a live stream asks for confirmation first. The timer shows how long it has been live. |
+| **Status badge** | Opens the switcher IP settings. |
+
+### PPT and hymns (HYMN badge)
+
+| Control | What it does |
+| :--- | :--- |
+| **下载** (Download) | Downloads this week's slides from Google Drive and opens them as a slide show. See [Google Drive download](#google-drive-ppt-download). |
+| **PPT / 诗歌** | Switches the projector between the PowerPoint slide show and the hymn display. Opens the hymn display if it isn't open yet. |
+| **关闭进程** (Close processes) | Force-closes PowerPoint and Chrome on the booth PC, after a confirmation. |
+| **第一张 / 上一张 / 下一张 / 最后一张** | First / previous / next / last slide. |
+| **Hymn number + keypad** | Sends a hymn to the projector. Numbers without a lyrics file are refused, with a message. |
+| **901 聚会 · 902 读经 · 903 擘饼 · 905 信息** | Preset hymn numbers. |
+| **⏫ ↑ ↓ ⏬** | Scrolls the lyrics. Hold ↑ or ↓ to scroll continuously. |
+| **History** | Recently used hymn numbers. Tap one to send it again. |
+
+---
+
+## Pages
+
+| URL | For | PIN needed |
 | :--- | :--- | :--- |
-| **Access Point (AP)** | `192.168.1.1` (default) | Connect your computer/tablet to the mixer's Wi-Fi network (e.g. `XR12-xx-xx-xx`). In the web app, set IP to `192.168.1.1`. |
-| **Ethernet** | Configured by your router (DHCP) | Plug XR12 into your router via Ethernet. Find its assigned IP from your router or X-Air Edit, then enter that IP in the web app. |
-| **Wi-Fi Client** | Configured by venue Wi-Fi (DHCP) | Mixer connects as a client to your venue's Wi-Fi router. Enter the assigned IP in the web app. |
-
-### Configuring the Mixer IP in the App
-Click the **`IP CONFIG`** button (or the status indicator badge) in the top bar of the web interface to enter your mixer's IP address and switch between **Real XR12 Hardware** or **Virtual Demo** mode.
-
-Alternatively, pass environment variables when starting:
-```bash
-XR12_IP="192.168.1.1" XR12_PORT="10024" python3 run.py
-```
-
-To run in simulator/mock mode without hardware:
-```bash
-XR12_MOCK="true" python3 run.py
-```
+| `/` | The main console (mixer, switcher, PPT, hymns) | Yes |
+| `/hymn/control.html` | A simpler hymn remote (keypad, presets, scrolling, PPT buttons) | Yes |
+| `/hymn/main.html` | Hymn remote next to a preview of the book or projector view | Yes |
+| `/hymn/display.html` | **The projector screen.** The booth PC opens it in Chrome kiosk mode. | No |
+| `/hymn/book.html` | The current hymn in book layout | No |
+| `/hymn/hymn.html`, `/hymn/lyrics-title.html` | The current hymn's title only (two styles) | No |
+| `/docs` | Interactive API documentation | Read: no. Commands: yes |
 
 ---
 
-## Project Structure
+## Setting up the booth PC
+
+### Requirements
+
+- **Windows** for the PowerPoint, window-switching and close-process features. The mixer, switcher and hymn pages also work on macOS and Linux.
+- **Python 3.10+**
+- **Microsoft PowerPoint** and **Google Chrome**
+- Python packages: `pip install -r requirements.txt`
+
+### Mixer (Behringer XR12)
+
+The XR12 has three network modes, set with the switch on its front panel:
+
+| Mode | Mixer IP | How to connect |
+| :--- | :--- | :--- |
+| **Access Point** | `192.168.1.1` | Join the mixer's own Wi-Fi (`XR12-xx-xx-xx`). |
+| **Ethernet** | From your router (DHCP) | Plug the mixer into the router. Look up its IP in the router or in X-Air Edit. |
+| **Wi-Fi client** | From your Wi-Fi (DHCP) | The mixer joins the venue Wi-Fi. Look up its IP the same way. |
+
+Enter the IP by tapping the mixer's status badge in the console. It is saved to `config.json`. The default is `192.168.1.44`, port `10024`.
+
+### Video switcher (Osee GoStream)
+
+Enter the switcher's IP the same way, by tapping the status badge on the GOSTREAM tab. The default is `192.168.1.72`, port `19010`.
+
+### Lyrics files
+
+The projector shows `hymn<number>.html` files from the lyrics folder, for example `hymn902.html` or `hymn185B.html`. The default folder is `../lyrics`, next to the OneBooth folder (for example `C:\apps\lyrics` when OneBooth is in `C:\apps\OneBooth`). Change it with `lyrics_dir` in `config.json` or the `LYRICS_DIR` environment variable. Only numbers that have a file can be selected.
+
+### Google Drive PPT download
+
+**下载** (Download) runs a separate program that:
+
+1. closes Chrome (this includes the hymn display);
+2. downloads `hymn902.html` and `hymn905.html` from the Drive folder and copies them into the lyrics folder;
+3. downloads the newest `.pptx` in the Drive folder whose name contains `chin`, `chinese` or `chn`. If there is none, it downloads the newest matching `.pdf` and converts it to `.pptx`;
+4. saves it to `C:\Apps\WeeklyPPT` and opens it as a PowerPoint slide show.
+
+It refuses to start while PowerPoint is open, so close the old slides first.
+
+**One-time setup:**
+
+1. Put `credentials.json` (a Google OAuth client for a desktop app, with Drive read-only access) in the OneBooth folder.
+2. Press **下载** once **at the booth PC**. A browser opens for the Google sign-in. Afterwards the sign-in is saved as `token_chn.pickle` in the same folder, and later downloads don't ask again.
+
+Keep `credentials.json` and `token_*.pickle` private. They are in `.gitignore`.
+
+---
+
+## Configuration
+
+Settings live in **`config.json`** in the OneBooth folder. It is created on first run and is not committed to git (it holds the PIN).
+
+```json
+{
+  "pin": "4821",
+  "secret_key": "<generated>",
+  "lyrics_dir": "../lyrics",
+  "xr12":     { "ip": "192.168.1.44", "port": 10024, "mock_mode": false },
+  "gostream": { "ip": "192.168.1.72", "port": 19010, "mock_mode": false }
+}
+```
+
+| Key | Meaning |
+| :--- | :--- |
+| `pin` | Console PIN. Generated on first run. Change it and restart to log out every device. |
+| `secret_key` | Signs the login cookie. Generated on first run. Leave it alone. |
+| `lyrics_dir` | Lyrics folder, absolute or relative to the OneBooth folder. |
+| `xr12`, `gostream` | Device address and mock mode. Also set from the console's settings dialogs. |
+
+Optional keys for the Drive download:
+
+| Key | Default |
+| :--- | :--- |
+| `drive_folder_id` | The church's weekly folder |
+| `keywords` | `["chin", "chinese", "chn"]` (Drive matches the start of words in file names) |
+| `download_folder` | `C:\Apps\WeeklyPPT` |
+| `hymn_files` | `["hymn902.html", "hymn905.html"]` |
+
+**Environment variables** override `config.json`:
+
+| Variable | Default |
+| :--- | :--- |
+| `WEB_PORT` / `WEB_HOST` | `5050` / `0.0.0.0` (all network interfaces) |
+| `XR12_IP`, `XR12_PORT`, `XR12_MOCK` | from `config.json` |
+| `GOSTREAM_IP`, `GOSTREAM_PORT`, `GOSTREAM_MOCK` | from `config.json` |
+| `LYRICS_DIR` | from `config.json` |
+
+---
+
+## PIN login
+
+OneBooth is meant for the church's local network, and the PIN keeps it under the booth team's control there.
+
+- `/`, `/hymn/control.html` and `/hymn/main.html` ask for the PIN once per browser. The login lasts a year.
+- Every command that changes something (mixer, switcher, PPT, hymns) needs that login. Pages that only show things, like the projector display, lyrics and title pages, work without it.
+- After 5 wrong PINs, that device has to wait 60 seconds before trying again.
+- To log out every device, change `pin` in `config.json` and restart the server.
+- Other websites can't send commands through a logged-in browser. The login cookie is never sent with requests from other sites, and the server checks where commands come from.
+
+---
+
+## Troubleshooting
+
+| Problem | What to check |
+| :--- | :--- |
+| Mixer badge stays **CONNECTING** | The mixer's IP (tap the badge), and that the booth PC is on the same network as the mixer. |
+| "GoStream offline" message | The switcher's IP on the GOSTREAM tab. |
+| Every button asks for the PIN again | The PIN was changed. Log in with the new one from `config.json` or the server log. |
+| **下载** says to close PowerPoint | Close PowerPoint, or press **关闭进程**, then try again. |
+| **下载** opens a Google sign-in page | Expected the first time, or if the saved sign-in expired. Sign in at the booth PC. |
+| A hymn number is refused | There is no `hymn<number>.html` in the lyrics folder. |
+| **PPT / 诗歌** doesn't find the hymn display | It looks for a Chrome window titled "Hymn Projector Display" (`hymn/display.html`). Keep that title if you edit the page. |
+
+---
+
+## For developers
+
+### Project layout
 
 ```text
-AudioControl/
+OneBooth/
+├── run.py                  # Starts the server; `run.py --download-ppt` runs the Drive download
 ├── app/
-│   ├── config.py         # Network & mixer configuration
-│   ├── auth.py           # PIN login and session cookie
-│   ├── models.py         # Pydantic schemas (ChannelState, MainState, etc.)
-│   ├── main.py           # FastAPI app: middleware, routers, static mounts
-│   ├── state.py          # XR12 & GoStream client instances, WebSocket broadcast
-│   ├── routes/           # One module per area: login, pages, hymn, ppt, mixer, gostream, ws
-│   ├── devices/          # Network drivers for the booth hardware
-│   │   ├── xr12/
-│   │   │   ├── client.py   # XR12 asyncio UDP transport, keepalive & state controller
-│   │   │   └── osc.py      # Pure-Python OSC 1.0 packet encoder/decoder & dB math
-│   │   └── gostream/
-│   │       ├── client.py   # Osee GoStream async TCP client & state tracking
-│   │       └── protocol.py # GoStream Protocol (GSP) packet encoding/decoding
+│   ├── main.py             # FastAPI app: middleware, routers, static files
+│   ├── config.py           # config.json, environment variables, folders
+│   ├── auth.py             # PIN login and session cookie
+│   ├── state.py            # Shared XR12 / GoStream clients and WebSocket broadcast
+│   ├── models.py           # Pydantic models for the mixer API
+│   ├── routes/             # login, pages, hymn, ppt, mixer, gostream, ws (WebSocket)
+│   ├── devices/
+│   │   ├── xr12/           # OSC over UDP: client.py, osc.py
+│   │   └── gostream/       # GoStream protocol over TCP: client.py, protocol.py
 │   ├── services/
-│   │   ├── hymn_service.py # Hymn selection, scroll events & history
-│   │   ├── ppt_service.py  # PowerPoint / window control on the booth PC
-│   │   └── ppt_download.py # Weekly PPT + hymn download from Google Drive (own process)
-│   ├── static/
-│   │   ├── css/style.css # Professional dark console styling
-│   │   └── js/app.js     # Touch-friendly faders, WebSocket client & UI sync
-│   └── templates/
-│       └── index.html    # Mixing console HTML5 user interface
-├── hymn/                 # Hymn control & projector pages, served at /hymn
-├── tests/                # pytest suite (shared fixtures in conftest.py)
-├── requirements.txt      # Python dependencies
-├── requirements-dev.txt  # + test dependencies
-├── pytest.ini
-├── run.py                # Server launcher (run.py --download-ppt runs the Drive download)
-└── README.md             # Documentation
+│   │   ├── hymn_service.py # Current hymn, scroll events, history
+│   │   ├── ppt_service.py  # PowerPoint and window control (Windows)
+│   │   └── ppt_download.py # Google Drive download (runs as its own process)
+│   ├── templates/index.html
+│   └── static/             # css/style.css, js/app.js
+├── hymn/                   # Hymn pages served at /hymn
+└── tests/                  # pytest suite; shared fixtures in conftest.py
 ```
 
----
+### Tests
 
-## REST API Overview
-
-In addition to WebSockets, all mixer functions can be controlled via standard HTTP REST API endpoints:
-
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/state` | Returns complete mixer state snapshot (channels 1-8, main LR, status). |
-| `GET` | `/api/status` | Returns mixer connection and heartbeat status. |
-| `POST` | `/api/channel/{id}/fader?value=0.75` | Set channel fader (value: `0.0` to `1.0`). |
-| `POST` | `/api/channel/{id}/mute?mute=true` | Set channel mute (`true` or `false`). |
-| `POST` | `/api/channel/{id}/toggle-mute` | Toggle channel mute. |
-| `POST` | `/api/channel/{id}` | Update channel label name, fader, or mute. |
-| `POST` | `/api/main/fader?value=0.75` | Set Main Stereo LR fader (value: `0.0` to `1.0`). |
-| `POST` | `/api/main/mute?mute=true` | Set Main Stereo LR mute (`true` or `false`). |
-| `POST` | `/api/main/toggle-mute` | Toggle Main Stereo LR mute. |
-| `POST` | `/api/mutes/mute-all-mics` | Emergency mute mic channels 1 to 8. |
-| `POST` | `/api/mutes/unmute-all-mics` | Unmute mic channels 1 to 8. |
-| `POST` | `/api/connect` | Switch mixer IP, port, or toggle Virtual mode. |
-| `POST` | `/api/sync` | Re-query all channels from physical hardware. |
-
-Interactive API documentation with live execution is available at:
-`http://localhost:8000/docs`
-
----
-
-## Running Automated Tests
-
-Install the test dependencies, then run the test suite:
 ```bash
 pip install -r requirements-dev.txt
-python3 -m pytest
+python -m pytest
 ```
-Tests cover OSC encoding and dB math, the mixer, hymn, PPT and GoStream routes, PIN login, WebSocket sync, and the Drive download's file-name handling.
+
+The tests run without hardware. They cover OSC encoding and dB math, the mixer, hymn, PPT and GoStream routes, the GoStream client, PIN login, WebSocket sync and the Drive download's file-name handling.
+
+### API
+
+Everything the console does is also available over HTTP and WebSocket. The full, interactive list is at **`/docs`**. Commands (`POST`) need the PIN login cookie.
+
+| Area | Endpoints |
+| :--- | :--- |
+| Mixer | `GET /api/state`, `GET /api/status`, `POST /api/channel/{1-6}/fader\|gain\|mute\|toggle-mute\|phantom\|toggle-phantom`, `POST /api/main/fader\|mute\|toggle-mute`, `POST /api/mutes/mute-all-mics\|unmute-all-mics`, `POST /api/connect`, `POST /api/sync` |
+| GoStream | `GET /api/gostream/status`, `POST /api/gostream/pgm/{src}\|pvw/{src}\|cut\|auto\|ftb`, `POST /api/gostream/stream/start\|stop\|toggle`, `POST /api/gostream/pip/toggle\|source/{src}\|position/{pos}\|size/{size}`, `POST /api/gostream/settings` |
+| Hymns | `GET /api/hymns`, `GET /api/history`, `GET /api/hymn/state`, `POST /api/hymn` (`num`), `POST /api/scroll` (`direction`: `up` `down` `top` `bottom` `hold-up` `hold-down` `stop`) |
+| PPT / windows | `POST /action/{name}`: `download_ppt`, `display_hymn`, `goto_ppt`, `toggle_ppt_hymn`, `ppt_first`, `ppt_previous`, `ppt_next`, `ppt_last`, `kill_tasks` |
+| Live updates | WebSocket `/ws`: sends the full state on connect, then every change. Logged-in clients can send the same commands as JSON `{"action": ...}`. |
+
+### Packaging as an .exe
+
+The app supports a PyInstaller build. When it runs as an `.exe`, `config.json`, `credentials.json` and `token_*.pickle` are read from the folder that holds the `.exe`. A `hymn/` folder placed next to the `.exe` is used instead of the bundled copy. The build configuration is not in this repository. If it names Python modules, they are now `app.devices.xr12`, `app.devices.gostream` and `app.services.ppt_download`.
