@@ -904,6 +904,209 @@ body {
   color: #fca5a5;
 }
 
+/* Lyrics map: the whole hymn, with a frame around the lines on the projector.
+   Folded away on phones; the left half of the Hymn page on wide screens. */
+.lyrics-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.lyrics-toggle {
+  min-height: 44px;
+  padding: 0 14px;
+  background: #1e222b;
+  border: 1px solid #596579;
+  border-radius: 8px;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.lyrics-title {
+  display: none;
+  color: #ffd700; /* as on the projector */
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.lyrics-panel.open .lyrics-title {
+  display: block;
+  width: 100%;
+}
+
+.lyrics-body {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.lyrics-panel.open .lyrics-body {
+  display: flex;
+}
+
+.lyrics-status {
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.lyrics-map {
+  position: relative;
+  height: 42vh;
+  color-scheme: dark; /* scroll bar */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 28px 6px 10px; /* room for the ON SCREEN label above the first line */
+  background: #0f172a;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+
+.lyrics-row {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  padding: 3px 8px 3px 48px;
+  background: none;
+  border: none;
+  color: #ffffff;
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+  font-size: 19px;
+  line-height: 28px;
+  text-align: left;
+  white-space: pre-line;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.lyrics-row.lyrics-block {
+  padding-left: 12px;
+  white-space: pre-wrap;
+}
+
+.lyrics-row.verse-start {
+  margin-top: 12px;
+}
+
+.lyrics-row[data-label]::before {
+  content: attr(data-label);
+  position: absolute;
+  left: 8px;
+  color: #ffd700;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.lyrics-row:active {
+  background: #1e3a5f;
+}
+
+@media (hover: hover) {
+  .lyrics-row:hover {
+    background: #1e293b;
+  }
+}
+
+.lyrics-frame {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  border: 3px solid #22c55e;
+  border-radius: 8px;
+  background: rgba(34, 197, 94, 0.12);
+  pointer-events: none;
+}
+
+.lyrics-frame[hidden] {
+  display: none;
+}
+
+.lyrics-frame span {
+  position: absolute;
+  bottom: 100%; /* over the line already sung, not over one on screen */
+  right: 8px;
+  padding: 2px 7px;
+  background: #15803d;
+  border-radius: 6px 6px 0 0;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* The hymn page is open but PowerPoint is in front of it */
+.lyrics-frame.behind {
+  border: 2px dashed #94a3b8;
+  background: none;
+}
+
+.lyrics-frame.behind span {
+  display: none;
+}
+
+/* Desktop and landscape iPad, but not a phone on its side */
+@media (min-width: 960px) and (orientation: landscape) {
+  #tabViewMedia {
+    position: relative;
+  }
+
+  #tabViewMedia .media-container {
+    width: 420px;
+    margin: 0 0 0 auto;
+    padding-top: 0; /* level with the lyrics heading */
+    color-scheme: dark; /* scroll bar */
+  }
+
+  .lyrics-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 440px;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 0 16px 16px;
+  }
+
+  .lyrics-panel .lyrics-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .lyrics-panel .lyrics-title {
+    display: block;
+    width: auto;
+  }
+
+  .lyrics-toggle {
+    display: none;
+  }
+
+  .lyrics-map {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+
+  .lyrics-row {
+    font-size: 21px;
+  }
+
+  .lyrics-move {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .hymn-input-row {
   margin: 10px 0;
   display: flex;

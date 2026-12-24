@@ -139,11 +139,17 @@ function handleIncomingMessage(msg) {
     } else if (msg.type === "hymn_error") {
         pendingHymn = null;
         showToast(`Hymn ${msg.data.num} not sent 詩歌未送出: ${msg.data.message}`);
+    } else if (msg.type === "hymn_scroll_error") {
+        showToast("The hymn has just changed. Tap again. 詩歌剛剛已更換，請再點選一次。");
+    } else if (msg.type === "hymn_position") {
+        updateProjectorPosition(msg.data);
     } else if (msg.type === "hymn_update" || msg.type === "hymn_state") {
         const data = msg.data;
         if (data) {
             updateHymnDisplay(data.num);
             if (data.showing !== undefined) renderShowing(data.showing);
+            if (data.position !== undefined) updateProjectorPosition(data.position);
+            loadLyricsMap(data.num);
             if (msg.type === "hymn_update") reportHymnSent(data.num);
             if (data.history) {
                 renderHymnHistory(data.history);
@@ -669,6 +675,7 @@ function renderShowing(showing) {
         btn.classList.toggle("active", active);
         btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
+    renderLyricsFrame();
 }
 
 // --- Hymn Remote Controls ---
@@ -826,6 +833,142 @@ function setupHymnInteractions() {
         });
         btn.addEventListener("contextmenu", (e) => e.preventDefault());
     });
+}
+
+// --- Lyrics Map ---
+// The whole hymn in small text, with a frame around the lines on the projector.
+// Tapping a line scrolls the projector to it; scrolling the map moves only the map.
+
+const BROWSE_PAUSE_MS = 15000; // after scrolling the map by hand, leave it alone this long
+
+const lyricsMap = { num: null, html: null, rows: [], request: 0 };
+let projectorPosition = null; // { num, top, bottom } in lines, or null when no projector page is open
+let browsingUntil = 0;
+let browseTimer = null;
+
+async function loadLyricsMap(rawNum) {
+    const num = (rawNum || "").replace(/^0+/, "");
+    if (!num) return;
+    const request = ++lyricsMap.request;
+    let html = "";
+    try {
+        // Always check for a newer file: 902 and 905 change every week.
+        const res = await fetch(`/lyrics/hymn${num}.html`, { cache: "no-cache" });
+        if (res.ok) html = await res.text();
+    } catch (e) {
+        console.error("Could not load the lyrics:", e);
+    }
+    if (request !== lyricsMap.request) return; // another hymn was chosen meanwhile
+    if (num === lyricsMap.num && html === lyricsMap.html) return;
+    lyricsMap.num = num;
+    lyricsMap.html = html;
+    buildLyricsMap(num, html);
+}
+
+function buildLyricsMap(num, html) {
+    // Copy only the text out of the file, so nothing in it can run on this page.
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const chineseTitle = (doc.title.match(/[\u4e00-\u9fa5]+/g) || []).join("");
+    document.getElementById("lyricsTitle").textContent = `${num} ${chineseTitle}`.trim();
+
+    doc.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+    const rows = getLyricLines(doc).map(({ el, label, block }, i) => {
+        const row = document.createElement("button");
+        row.className = "lyrics-row";
+        row.classList.toggle("verse-start", !!label && i > 0);
+        row.classList.toggle("lyrics-block", block);
+        if (label) row.dataset.label = label;
+        row.textContent = block ? el.textContent : el.textContent.trim();
+        row.addEventListener("click", (e) => {
+            // A notice is one big block: go to the part that was tapped.
+            const rect = row.getBoundingClientRect();
+            const frac = block && e.detail > 0 ? (e.clientY - rect.top) / rect.height : 0;
+            sendLyricsLine(i, Math.min(1, Math.max(0, frac)));
+        });
+        return row;
+    });
+    lyricsMap.rows = rows;
+    document.getElementById("lyricsRows").replaceChildren(...rows);
+    document.getElementById("lyricsMap").scrollTop = 0;
+    browsingUntil = 0;
+    renderLyricsFrame();
+}
+
+function sendLyricsLine(line, frac) {
+    if (!projectorPosition) {
+        showToast(PROJECTOR_CLOSED_TEXT);
+        return;
+    }
+    browsingUntil = 0; // follow the projector again
+    sendCommand("scroll_hymn_to", { num: lyricsMap.num, line, frac });
+}
+
+const PROJECTOR_CLOSED_TEXT = "Projector not connected. Tap Hymn to open it. 投影未連接，請點選「詩歌」開啟。";
+
+function updateProjectorPosition(position) {
+    const opened = position && !projectorPosition;
+    projectorPosition = position;
+    renderLyricsFrame();
+    // The projector page read the lyrics file again when it opened, so do the same.
+    if (opened && lyricsMap.num) loadLyricsMap(lyricsMap.num);
+}
+
+function renderLyricsFrame() {
+    const { rows, num } = lyricsMap;
+    const map = document.getElementById("lyricsMap");
+    const frame = document.getElementById("lyricsFrame");
+    const pos = projectorPosition;
+
+    document.getElementById("lyricsStatus").textContent =
+        num && !rows.length ? "This page has no lyrics to show here. 此頁沒有可顯示的歌詞。"
+        : !pos ? PROJECTOR_CLOSED_TEXT
+        : projectorShowing === "slides" ? "The projector is showing slides, not this hymn. 目前投影的是投影片，不是詩歌。"
+        : "Tap a line to move the projector there. 點選一行，投影會移到該行。";
+
+    frame.hidden = !(pos && pos.num === num && rows.length && pos.bottom > pos.top);
+    if (frame.hidden || !map.clientHeight) return;
+    frame.classList.toggle("behind", projectorShowing === "slides");
+
+    const lineY = (line, part) => {
+        const row = rows[Math.min(line, rows.length - 1)];
+        return row.offsetTop + row.offsetHeight * part;
+    };
+    const first = Math.floor(pos.top);
+    const last = Math.max(0, Math.ceil(pos.bottom) - 1); // 4.0 is the end of the fourth line
+    const top = lineY(first, pos.top - first);
+    const bottom = lineY(last, pos.bottom - last);
+    frame.style.top = `${top}px`;
+    frame.style.height = `${bottom - top}px`;
+
+    // Keep the frame in view with the coming lines below it.
+    if (Date.now() < browsingUntil) return;
+    const height = map.clientHeight;
+    const above = top < map.scrollTop;
+    const tooLow = bottom > map.scrollTop + height * 0.8 && top > map.scrollTop + height * 0.3;
+    if (above || tooLow) map.scrollTo({ top: top - height * 0.15, behavior: "smooth" });
+}
+
+function toggleLyricsMap() {
+    const panel = document.getElementById("lyricsPanel");
+    const open = panel.classList.toggle("open");
+    const button = document.getElementById("lyricsToggle");
+    button.textContent = open ? "Hide lyrics 隱藏歌詞" : "Show lyrics 顯示歌詞";
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) panel.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+function setupLyricsMap() {
+    const map = document.getElementById("lyricsMap");
+    const browse = () => {
+        browsingUntil = Date.now() + BROWSE_PAUSE_MS;
+        clearTimeout(browseTimer);
+        browseTimer = setTimeout(renderLyricsFrame, BROWSE_PAUSE_MS + 50);
+    };
+    map.addEventListener("wheel", browse, { passive: true });
+    map.addEventListener("touchmove", browse, { passive: true });
+    map.addEventListener("pointerdown", (e) => { if (e.target === map) browse(); }); // scroll bar
+    // Rows change height when the map appears or the screen turns.
+    new ResizeObserver(renderLyricsFrame).observe(map);
 }
 
 // --- Osee GoStream Deck Switcher Controls ---
@@ -1046,6 +1189,7 @@ window.addEventListener("DOMContentLoaded", () => {
     setupFaderInteractions();
     setupGainKnobs();
     setupHymnInteractions();
+    setupLyricsMap();
     updateHymnDisplay("901");
     initWebSocket();
 

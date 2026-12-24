@@ -89,6 +89,7 @@ The picture viewers see now has a red border and **ON AIR 播出中**. Tapping i
 | **Hymn number + keypad** | Sends a hymn to the projector. Numbers without a lyrics file are refused, with a message. |
 | **901 聚會 · 902 讀經 · 903 擘餅 · 905 信息** | Preset hymn numbers. |
 | **Up 上頁 / Down 下頁 / Top 頂部 / Bottom 底部** | Scrolls the lyrics. Hold Up or Down to scroll continuously. |
+| **Lyrics map** | The whole hymn in small text. A green frame, **ON SCREEN 投影中**, marks the lines on the projector. Tap a line to scroll the projector to it. Scrolling the map itself doesn't move the projector. It is on the left on desktops and landscape iPads; elsewhere, **Show lyrics 顯示歌詞** opens it. |
 | **Recent 最近** | Recently used hymn numbers. Tap one to send it again. |
 | **Before and after the service 聚會前後** | **Download slides 下載投影片** gets this week's slides from Google Drive and opens them (see [Google Drive download](#google-drive-ppt-download)). **Close programs 關閉程式** force-closes PowerPoint and Chrome on the booth PC. Both ask first. |
 
@@ -220,6 +221,7 @@ OneBooth is meant for the church's local network, and the PIN keeps it under the
 | **Download slides** says to close PowerPoint | Close PowerPoint, or press **Close programs 關閉程式**, then try again. |
 | **Download slides** opens a Google sign-in page | Expected the first time, or if the saved sign-in expired. Sign in at the booth PC. |
 | A hymn number is refused | There is no `hymn<number>.html` in the lyrics folder. |
+| The lyrics map says "Projector not connected 投影未連接" | `/hymn/display.html` isn't open on the booth PC. Tap **Hymn 詩歌**. The same page open on another computer or phone doesn't count. |
 | **Hymn 詩歌** doesn't find the hymn display | It looks for a Chrome window titled "Hymn Projector Display" (`hymn/display.html`). Keep that title if you edit the page. |
 
 ---

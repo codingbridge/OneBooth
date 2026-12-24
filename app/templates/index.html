@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#121418">
     <title>TCAT Audio &amp; Media Control</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=20261224k">
+    <link rel="stylesheet" href="/static/css/style.css?v=20261224n">
 </head>
 
 <body>
@@ -360,9 +360,22 @@
                 </div>
             </section>
 
-            <section class="needs-server">
-                <h2 class="scene-heading">Move the lyrics <span>捲動歌詞</span></h2>
-                <div class="slide-grid">
+            <!-- On a wide screen this is the left half of the page; see .lyrics-panel in style.css -->
+            <section class="lyrics-panel needs-server" id="lyricsPanel">
+                <div class="lyrics-head">
+                    <h2 class="scene-heading">Move the lyrics <span>捲動歌詞</span></h2>
+                    <button class="lyrics-toggle" id="lyricsToggle" onclick="toggleLyricsMap()"
+                        aria-expanded="false" aria-controls="lyricsBody">Show lyrics 顯示歌詞</button>
+                    <div class="lyrics-title" id="lyricsTitle"></div>
+                </div>
+                <div class="lyrics-body" id="lyricsBody">
+                    <p class="lyrics-status" id="lyricsStatus" role="status"></p>
+                    <div class="lyrics-map" id="lyricsMap">
+                        <div class="lyrics-rows" id="lyricsRows"></div>
+                        <div class="lyrics-frame" id="lyricsFrame" hidden><span>ON SCREEN 投影中</span></div>
+                    </div>
+                </div>
+                <div class="slide-grid lyrics-move">
                     <button class="big-btn step-btn" data-scroll-direction="up">↑ Up<span>上頁</span></button>
                     <button class="big-btn step-btn" data-scroll-direction="down">↓ Down<span>下頁</span></button>
                     <button class="big-btn" onclick="sendScrollCommand('top')">Top 頂部</button>
@@ -514,7 +527,8 @@
     <!-- Toast Notification -->
     <div id="toast" class="toast"></div>
 
-    <script src="/static/js/app.js?v=20261224i"></script>
+    <script src="/hymn/lyrics-lines.js?v=20261224a"></script>
+    <script src="/static/js/app.js?v=20261224j"></script>
 </body>
 
 </html>

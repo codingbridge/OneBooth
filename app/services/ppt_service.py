@@ -227,7 +227,8 @@ class PptService:
             if activated is False:
                 return "Could not switch to the hymn 無法切換到詩歌顯示視窗", 500
 
-            url = f"http://localhost:{port}/hymn/display.html"
+            # The version skips copies cached before the server sent Cache-Control.
+            url = f"http://localhost:{port}/hymn/display.html?v=2"
             sys_plat = platform.system()
             if sys_plat == "Windows":
                 subprocess.Popen(f'start chrome --kiosk "{url}"', shell=True)

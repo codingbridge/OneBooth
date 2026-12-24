@@ -87,6 +87,7 @@
 <body>
     <div id="bg-title"></div>
     <div id="lyrics" class="fade-in">Loading...</div>
+    <script src="/hymn/lyrics-lines.js?v=20261224a"></script>
     <script>
         const lyricsDiv = document.getElementById('lyrics');
         const bgTitle = document.getElementById('bg-title');
@@ -96,6 +97,78 @@
         let ws = null;
         let wsConnected = false;
 
+        // Tell the consoles which lines are on screen, so they can mark them. Only the
+        // projector itself reports, not a preview of this page inside another page.
+        const isProjector = window.top === window;
+        let renderedNum = null; // hymn whose lyrics are on the page now
+        let lines = [];
+        let reportTimer = null;
+        let lastReport = -1000;
+
+        // The fixed title covers the top of the page.
+        function viewTop() {
+            return Math.max(0, bgTitle.getBoundingClientRect().bottom);
+        }
+
+        // Positions count lines: 3.5 is halfway down the fourth line.
+        function reportPosition() {
+            clearTimeout(reportTimer);
+            reportTimer = null;
+            lastReport = performance.now();
+            if (!isProjector || !wsConnected || renderedNum === null) return;
+            const from = viewTop();
+            const to = window.innerHeight;
+            const part = (y, r) => Math.min(1, Math.max(0, (y - r.top) / r.height));
+            let top = lines.length;
+            let bottom = 0;
+            lines.forEach(({ el }, i) => {
+                const r = el.getBoundingClientRect();
+                if (r.height === 0) return;
+                if (r.bottom > from && top === lines.length) top = i + part(from, r);
+                if (r.top < to) bottom = i + part(to, r);
+            });
+            ws.send(JSON.stringify({
+                action: 'projector_position',
+                num: renderedNum,
+                top: top,
+                bottom: Math.max(top, bottom)
+            }));
+        }
+
+        // At most one report every 80 ms. The first goes at once rather than from a timer,
+        // because the browser slows timers down while PowerPoint covers this page.
+        function reportSoon() {
+            if (reportTimer !== null) return;
+            const wait = lastReport + 80 - performance.now();
+            if (wait <= 0) reportPosition();
+            else reportTimer = setTimeout(reportPosition, wait);
+        }
+
+        window.addEventListener('scroll', reportSoon, { passive: true });
+        window.addEventListener('resize', reportSoon);
+        document.addEventListener('visibilitychange', reportSoon);
+        // The browser may keep a page it has left in memory, with its connection open.
+        window.addEventListener('pagehide', () => { if (ws) ws.close(); });
+
+        // Behind PowerPoint the browser doesn't run animations, so move at once.
+        function scrollPage(distance) {
+            if (document.hidden) {
+                window.scrollBy({ top: distance, left: 0, behavior: 'instant' });
+                reportPosition();
+            } else {
+                window.scrollBy({ top: distance, left: 0, behavior: 'smooth' });
+                reportSoon();
+            }
+        }
+
+        function scrollToLine(data) {
+            stopContinuousScroll();
+            const line = lines[data.line];
+            if (!line || data.num.replace(/^0+/, '') !== renderedNum) return;
+            const r = line.el.getBoundingClientRect();
+            scrollPage(r.top + r.height * (data.frac || 0) - viewTop());
+        }
+
         function initWebSocket() {
             try {
                 const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -104,6 +177,7 @@
                 ws.onopen = () => {
                     wsConnected = true;
                     console.log('WebSocket connected for instant lyrics & scroll sync');
+                    reportSoon();
                 };
 
                 ws.onmessage = (event) => {
@@ -121,7 +195,7 @@
                             }
                         } else if (msg.type === 'hymn_scroll') {
                             if (msg.data && msg.data.cmd) {
-                                handleScrollCommand(msg.data.cmd);
+                                handleScrollEvent(msg.data);
                             }
                         }
                     } catch (e) {
@@ -152,7 +226,7 @@
 
                     // Events from before this page loaded are ignored (no replay on reload).
                     if (!firstPoll && data.events) {
-                        data.events.forEach(ev => handleScrollCommand(ev.cmd));
+                        data.events.forEach(handleScrollEvent);
                     }
 
                     const displayNum = (data.num || '').replace(/^0+/, '');
@@ -201,7 +275,10 @@
                 }
 
                 setTimeout(() => {
+                    if (displayNum !== lastDisplayNum) return; // another hymn was chosen meanwhile
                     lyricsDiv.innerHTML = html;
+                    lines = getLyricLines(lyricsDiv);
+                    renderedNum = displayNum;
                     bgTitle.innerText = title;
 
                     // Hide title for hymns 901-909
@@ -223,7 +300,8 @@
                     lyricsDiv.classList.add('fade-in');
                     bgTitle.classList.remove('fade-out');
                     bgTitle.classList.add('fade-in');
-                }, 300);
+                    reportPosition();
+                }, document.hidden ? 0 : 300);
 
                 window.scrollTo(0, 0);
 
@@ -267,6 +345,11 @@
             continuousScrollFrame = requestAnimationFrame(animateContinuousScroll);
         }
 
+        function handleScrollEvent(data) {
+            if (data.cmd === 'line') scrollToLine(data);
+            else handleScrollCommand(data.cmd);
+        }
+
         function handleScrollCommand(cmd) {
             const lyricLine = document.querySelector('.cnt, .cntchord');
             const lineHeight = lyricLine
@@ -277,10 +360,10 @@
             if (cmd === 'hold-up') startContinuousScroll(-1);
             else if (cmd === 'hold-down') startContinuousScroll(1);
             else if (cmd === 'stop') stopContinuousScroll();
-            else if (cmd === 'up') window.scrollBy({ top: -twoLineDistance, left: 0, behavior: "smooth" });
-            else if (cmd === 'down') window.scrollBy({ top: twoLineDistance, left: 0, behavior: "smooth" });
-            else if (cmd === 'top') window.scrollBy({ top: -100000, behavior: "smooth" });
-            else if (cmd === 'bottom') window.scrollBy({ top: 100000, behavior: "smooth" });
+            else if (cmd === 'up') scrollPage(-twoLineDistance);
+            else if (cmd === 'down') scrollPage(twoLineDistance);
+            else if (cmd === 'top') scrollPage(-100000);
+            else if (cmd === 'bottom') scrollPage(100000);
         }
 
         initWebSocket();

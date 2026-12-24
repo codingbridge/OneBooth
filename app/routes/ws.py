@@ -8,7 +8,12 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app import auth
 from app.config import save_device_config
-from app.routes.hymn import scroll_hymn, select_hymn
+from app.routes.hymn import (
+    broadcast_projector_position,
+    scroll_hymn,
+    scroll_hymn_to_line,
+    select_hymn,
+)
 from app.routes.ppt import run_ppt_action
 from app.services.hymn_service import hymn_service
 from app.services.ppt_service import ppt_service
@@ -110,10 +115,18 @@ async def _handle_gostream_action(action: str, data: dict, reply) -> bool:
     return True
 
 
+def _is_booth_pc(websocket: WebSocket) -> bool:
+    """True when the page is open on this computer, as the projector display is."""
+    host = websocket.client.host if websocket.client else ""
+    server = websocket.scope.get("server") or ("",)
+    return host in ("127.0.0.1", "::1", "::ffff:127.0.0.1") or (bool(host) and host == server[0])
+
+
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     # Anyone on the page's own origin may listen (the projector display does);
-    # only a PIN session may send commands.
+    # only a PIN session may send commands. The display has no session, so it may
+    # also report its scroll position, but only from the booth PC.
     if not auth.origin_allowed(websocket):
         await websocket.close(code=1008)
         return
@@ -145,6 +158,7 @@ async def websocket_endpoint(websocket: WebSocket):
         **hymn_service.get_state(),
         "history": hymn_service.get_history(),
         "showing": ppt_service.showing,
+        "position": hymn_service.get_position(),
     }})
     reply({"type": "gostream_state", "data": gostream.state.to_dict()})
 
@@ -157,6 +171,12 @@ async def websocket_endpoint(websocket: WebSocket):
 
                 if action == "ping":
                     reply({"type": "pong"})
+                    continue
+                if action == "projector_position":
+                    if _is_booth_pc(websocket) and hymn_service.set_position(
+                        q, str(data["num"]), float(data["top"]), float(data["bottom"])
+                    ):
+                        broadcast_projector_position()
                     continue
                 if not authed:
                     reply({"type": "auth_required"})
@@ -173,6 +193,12 @@ async def websocket_endpoint(websocket: WebSocket):
 
                 elif action == "scroll_hymn":
                     scroll_hymn(str(data.get("direction", "")))
+
+                elif action == "scroll_hymn_to":
+                    num = str(data["num"])
+                    ok, msg = scroll_hymn_to_line(num, int(data["line"]), float(data.get("frac", 0)))
+                    if not ok:
+                        reply({"type": "hymn_scroll_error", "data": {"num": num, "message": msg}})
 
                 elif action == "ppt_action":
                     cmd = data.get("command")
@@ -193,3 +219,5 @@ async def websocket_endpoint(websocket: WebSocket):
     finally:
         sender.cancel()
         client_queues.discard(q)
+        if hymn_service.drop_position(q):
+            broadcast_projector_position()

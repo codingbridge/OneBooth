@@ -27,6 +27,18 @@ def scroll_hymn(direction: str) -> Tuple[bool, str]:
     return ok, msg
 
 
+def scroll_hymn_to_line(num: str, line: int, frac: float) -> Tuple[bool, str]:
+    """Scroll the projector display to one line of the current hymn."""
+    ok, msg, payload = hymn_service.add_line_scroll(num, line, frac)
+    if ok:
+        broadcast_to_websockets({"type": "hymn_scroll", "data": payload})
+    return ok, msg
+
+
+def broadcast_projector_position():
+    broadcast_to_websockets({"type": "hymn_position", "data": hymn_service.get_position()})
+
+
 async def _form_or_json_field(request: Request, value: Optional[str], field: str) -> str:
     """Accept the field as form data (control.html) or as a JSON body."""
     if value is not None:

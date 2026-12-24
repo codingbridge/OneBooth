@@ -94,11 +94,24 @@ for module in (login, pages, hymn, ppt, mixer, gostream_routes, ws):
 
 # --- Static files ---
 
+
+class FreshStaticFiles(StaticFiles):
+    """Static files the browser must check for a newer version every time it uses them.
+
+    Otherwise the projector can keep an old page after an upgrade, or last week's 902.
+    """
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 if NEWHYMN_DIR.exists():
-    app.mount("/hymn", StaticFiles(directory=str(NEWHYMN_DIR)), name="hymn")
+    app.mount("/hymn", FreshStaticFiles(directory=str(NEWHYMN_DIR)), name="hymn")
 
 try:
     LYRICS_DIR.mkdir(parents=True, exist_ok=True)
@@ -106,4 +119,4 @@ except OSError:
     pass
 
 if LYRICS_DIR.exists():
-    app.mount("/lyrics", StaticFiles(directory=str(LYRICS_DIR)), name="lyrics")
+    app.mount("/lyrics", FreshStaticFiles(directory=str(LYRICS_DIR)), name="lyrics")
