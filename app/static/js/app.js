@@ -259,30 +259,22 @@ function updatePhantomState(chId, isPhantom) {
     btn.setAttribute("aria-pressed", isPhantom ? "true" : "false");
 }
 
-function updateMuteState(chId, isMuted) {
-    const btn = document.getElementById(`mute-btn-${chId}`);
+// The icon shows the current state: a plain mic/speaker while live,
+// the crossed-out icon on a red button while muted.
+function setMuteButton(btn, isMuted, icon) {
     if (!btn) return;
+    btn.classList.toggle("active", !!isMuted);
+    btn.setAttribute("aria-pressed", isMuted ? "true" : "false");
+    const use = btn.querySelector("use");
+    if (use) use.setAttribute("href", `#icon-${icon}${isMuted ? "-off" : ""}`);
+}
 
-    if (isMuted) {
-        btn.classList.add("active");
-        btn.textContent = "MUTED";
-    } else {
-        btn.classList.remove("active");
-        btn.textContent = "MUTE";
-    }
+function updateMuteState(chId, isMuted) {
+    setMuteButton(document.getElementById(`mute-btn-${chId}`), isMuted, "mic");
 }
 
 function updateMainMuteState(isMuted) {
-    const btn = document.getElementById("mute-btn-main");
-    if (!btn) return;
-
-    if (isMuted) {
-        btn.classList.add("active");
-        btn.textContent = "MUTED";
-    } else {
-        btn.classList.remove("active");
-        btn.textContent = "MUTE";
-    }
+    setMuteButton(document.getElementById("mute-btn-main"), isMuted, "speaker");
 }
 
 function updateChannelName(chId, name) {

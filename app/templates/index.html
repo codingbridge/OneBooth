@@ -9,10 +9,40 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#121418">
     <title>TCAT Audio &amp; Media Control</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=20261219d">
+    <link rel="stylesheet" href="/static/css/style.css?v=20261223a">
 </head>
 
 <body>
+
+    <!-- Mute button icons (inline so the console works without internet).
+         Mic = channel input, speaker = Main LR; the "-off" versions show a muted state. -->
+    <svg class="icon-sprite" aria-hidden="true" focusable="false">
+        <symbol id="icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3" />
+            <path d="M19 10v1a7 7 0 0 1-14 0v-1" />
+            <line x1="12" y1="18" x2="12" y2="22" />
+        </symbol>
+        <symbol id="icon-mic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3" />
+            <path d="M19 10v1a7 7 0 0 1-14 0v-1" />
+            <line x1="12" y1="18" x2="12" y2="22" />
+            <line x1="3" y1="3" x2="21" y2="21" />
+        </symbol>
+        <symbol id="icon-speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5 6 9H2v6h4l5 4V5z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+            <path d="M19 5a10 10 0 0 1 0 14" />
+        </symbol>
+        <symbol id="icon-speaker-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5 6 9H2v6h4l5 4V5z" />
+            <line x1="22" y1="9" x2="16" y2="15" />
+            <line x1="16" y1="9" x2="22" y2="15" />
+        </symbol>
+    </svg>
 
     <!-- Minimal Top Bar with Tab Switcher -->
     <header class="top-bar">
@@ -57,8 +87,8 @@
                     <span class="main-sub">LR</span>
                 </div>
                 <button id="mute-btn-main" class="mute-btn master-mute-btn" onclick="toggleMainMute()"
-                    title="Mute / Unmute Main LR">
-                    MUTE
+                    title="Mute / Unmute Main LR" aria-label="Mute Main LR" aria-pressed="false">
+                    <svg class="mute-icon" aria-hidden="true"><use href="#icon-speaker"></use></svg>
                 </button>
                 <div class="fader-track-container horizontal-track" id="fader-container-main">
                     <div class="fader-ticks-h">
@@ -107,8 +137,8 @@
                     </div>
                     <div class="mute-section">
                         <button id="mute-btn-1" class="mute-btn" onclick="toggleMute(1)"
-                            title="Mute / Unmute Channel 1">
-                            MUTE
+                            title="Mute / Unmute Channel 1" aria-label="Mute channel 1" aria-pressed="false">
+                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
                         </button>
                     </div>
                     <div class="fader-area">
@@ -158,8 +188,8 @@
                     </div>
                     <div class="mute-section">
                         <button id="mute-btn-2" class="mute-btn" onclick="toggleMute(2)"
-                            title="Mute / Unmute Channel 2">
-                            MUTE
+                            title="Mute / Unmute Channel 2" aria-label="Mute channel 2" aria-pressed="false">
+                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
                         </button>
                     </div>
                     <div class="fader-area">
@@ -209,8 +239,8 @@
                     </div>
                     <div class="mute-section">
                         <button id="mute-btn-3" class="mute-btn" onclick="toggleMute(3)"
-                            title="Mute / Unmute Channel 3">
-                            MUTE
+                            title="Mute / Unmute Channel 3" aria-label="Mute channel 3" aria-pressed="false">
+                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
                         </button>
                     </div>
                     <div class="fader-area">
@@ -260,8 +290,8 @@
                     </div>
                     <div class="mute-section">
                         <button id="mute-btn-4" class="mute-btn" onclick="toggleMute(4)"
-                            title="Mute / Unmute Channel 4">
-                            MUTE
+                            title="Mute / Unmute Channel 4" aria-label="Mute channel 4" aria-pressed="false">
+                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
                         </button>
                     </div>
                     <div class="fader-area">
@@ -311,8 +341,8 @@
                     </div>
                     <div class="mute-section">
                         <button id="mute-btn-5" class="mute-btn" onclick="toggleMute(5)"
-                            title="Mute / Unmute Channel 5">
-                            MUTE
+                            title="Mute / Unmute Channel 5" aria-label="Mute channel 5" aria-pressed="false">
+                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
                         </button>
                     </div>
                     <div class="fader-area">
@@ -362,8 +392,8 @@
                     </div>
                     <div class="mute-section">
                         <button id="mute-btn-6" class="mute-btn" onclick="toggleMute(6)"
-                            title="Mute / Unmute Channel 6">
-                            MUTE
+                            title="Mute / Unmute Channel 6" aria-label="Mute channel 6" aria-pressed="false">
+                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
                         </button>
                     </div>
                     <div class="fader-area">
@@ -642,7 +672,7 @@
     <!-- Toast Notification -->
     <div id="toast" class="toast"></div>
 
-    <script src="/static/js/app.js?v=20261219"></script>
+    <script src="/static/js/app.js?v=20261223a"></script>
 </body>
 
 </html>
