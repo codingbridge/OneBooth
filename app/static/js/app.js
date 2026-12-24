@@ -1,14 +1,14 @@
 /**
  * Behringer XR12 Mixing Console Front-End Controller
- * Optimized for Mobile: Main Volume on Top, Channels Stacked Horizontally / in Rows.
+ * Optimized for Mobile: Main Volume on Top, Channels in Rows.
  */
 
 // Global State
 const state = {
     connected: false,
     mockMode: false,
-    ip: "192.168.1.44",
-    port: 10024,
+    ip: "", // ip / port come from the server (config.json)
+    port: null,
     deviceName: "XR12",
     channels: {},
     main: {
@@ -20,6 +20,14 @@ const state = {
 };
 
 const NUM_CHANNELS = 6;
+
+// Each strip on the Sound page is named after its first channel (strip-3 and so
+// on). The piano and computer are stereo: one strip moves both sides together.
+const STRIPS = [[1], [2], [3, 4], [5, 6]];
+
+function stripOf(chId) {
+    return STRIPS.find((channels) => channels.includes(chId));
+}
 let ws = null;
 
 // Send the browser to the PIN page when the session is missing or no longer valid.
@@ -33,10 +41,9 @@ window.fetch = async (...args) => {
     return res;
 };
 let isDraggingFader = false;
-let activeDragChannel = null; // null for main, or 1..6
+let activeDragChannel = null; // null for main, or the first channel of a strip
 let lastSendTime = 0;
 const THROTTLE_MS = 30; // ~33 fps fader updates over network
-let currentLayout = "rows"; // "rows" (default) or "cols"
 
 // --- WebSocket Connection ---
 
@@ -47,7 +54,7 @@ function initWebSocket() {
     ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
-        console.log("WebSocket connected to XR12 controller service.");
+        renderMediaStatus();
     };
 
     ws.onmessage = (event) => {
@@ -61,7 +68,9 @@ function initWebSocket() {
 
     ws.onclose = () => {
         console.warn("WebSocket closed. Reconnecting in 2 seconds...");
-        updateStatusBadge(false, false);
+        renderMixerStatus();
+        renderMediaStatus();
+        renderGoStream();
         setTimeout(initWebSocket, 2000);
     };
 
@@ -89,7 +98,7 @@ function handleIncomingMessage(msg) {
         state.connected = full.status.connected;
         state.deviceName = full.status.device_name;
 
-        updateStatusBadge(state.connected, state.mockMode, state.deviceName, state.ip);
+        renderMixerStatus();
 
         full.channels.forEach((ch) => {
             if (ch.id <= NUM_CHANNELS) {
@@ -104,13 +113,12 @@ function handleIncomingMessage(msg) {
         const ch = msg.data;
         if (ch.id <= NUM_CHANNELS) {
             state.channels[ch.id] = ch;
-            if (!(isDraggingFader && activeDragChannel === ch.id)) {
+            if (!(isDraggingFader && activeDragChannel === stripOf(ch.id)[0])) {
                 renderChannel(ch);
             } else {
                 updateGainKnob(ch.id, ch.gain);
                 updatePhantomState(ch.id, !!ch.phantom);
-                updateMuteState(ch.id, ch.mute);
-                updateChannelName(ch.id, ch.name);
+                updateMuteState(stripOf(ch.id));
             }
         }
     } else if (msg.type === "main_update") {
@@ -126,13 +134,17 @@ function handleIncomingMessage(msg) {
         state.mockMode = st.mock_mode;
         state.deviceName = st.device_name;
         state.ip = st.ip;
-        updateStatusBadge(st.connected, st.mock_mode, st.device_name, st.ip);
+        state.port = st.port;
+        renderMixerStatus();
     } else if (msg.type === "hymn_error") {
-        showToast(`诗歌 ${msg.data.num} 未发送 / not sent: ${msg.data.message}`);
+        pendingHymn = null;
+        showToast(`Hymn ${msg.data.num} not sent 詩歌未送出: ${msg.data.message}`);
     } else if (msg.type === "hymn_update" || msg.type === "hymn_state") {
         const data = msg.data;
         if (data) {
             updateHymnDisplay(data.num);
+            if (data.showing !== undefined) renderShowing(data.showing);
+            if (msg.type === "hymn_update") reportHymnSent(data.num);
             if (data.history) {
                 renderHymnHistory(data.history);
             }
@@ -140,7 +152,8 @@ function handleIncomingMessage(msg) {
     } else if (msg.type === "ppt_status") {
         const data = msg.data;
         if (data) {
-            showToast(data.message || "PPT Action executed");
+            if (data.showing !== undefined) renderShowing(data.showing);
+            showToast(data.message || "Done 完成");
         }
     } else if (msg.type === "gostream_state") {
         if (msg.data) {
@@ -148,41 +161,58 @@ function handleIncomingMessage(msg) {
         }
     } else if (msg.type === "gostream_event") {
         if (msg.data) {
-            if (msg.event === "stream_started") showToast("GoStream: Live Stream STARTED");
-            else if (msg.event === "stream_stopped") showToast("GoStream: Live Stream STOPPED");
-            else if (msg.event === "cut") showToast(`GoStream CUT: PGM is now ${msg.data.pgm || ''}`);
-            else if (msg.event === "error") showToast(msg.data.message || "GoStream offline — command not sent");
+            if (msg.event === "stream_started") showToast("Live stream started 直播已開始");
+            else if (msg.event === "stream_stopped") showToast("Live stream stopped 直播已停止");
+            else if (msg.event === "error") showToast(msg.data.message || GS_OFFLINE_TEXT);
         }
     }
 }
 
 // --- DOM Rendering & Updates ---
 
-function updateStatusBadge(connected, mockMode, deviceName, ip) {
-    const dot = document.getElementById("statusDot");
-    const label = document.getElementById("statusLabel");
+const SERVER_LOST_TEXT = "Lost connection to the booth computer. Reconnecting…\n與控制電腦的連線中斷，正在重新連線…";
 
-    mockMode = false;
+function isServerUp() {
+    return !!ws && ws.readyState === WebSocket.OPEN;
+}
 
-    dot.className = "status-dot";
-    if (connected && !mockMode) {
-        dot.classList.add("connected");
-        label.textContent = "ONLINE";
-    } else if (connected && mockMode) {
-        dot.classList.add("mock");
-        label.textContent = "VIRTUAL";
-    } else {
-        dot.classList.add("disconnected");
-        label.textContent = "OFFLINE";
-    }
+// Show a plain-language message above the controls, or hide it when text is empty.
+function setNotice(id, text) {
+    const notice = document.getElementById(id);
+    if (!notice) return;
+    if (notice.textContent !== text) notice.textContent = text;
+    notice.hidden = !text;
+}
+
+// Grey out and block controls that can't work right now.
+function setUsable(selector, usable) {
+    document.querySelectorAll(selector).forEach((el) => { el.inert = !usable; });
+}
+
+function renderMixerStatus() {
+    const serverUp = isServerUp();
+    const online = serverUp && state.connected;
+    document.getElementById("statusDot").className = `status-dot ${online ? "connected" : "disconnected"}`;
+    document.getElementById("statusLabel").textContent = online ? "Connected 已連線" : "Not connected 未連線";
+    document.getElementById("mixerAddress").textContent = state.ip || "–";
+    setUsable(".needs-mixer", online);
+    setNotice("mixerNotice", !serverUp ? SERVER_LOST_TEXT
+        : !online ? "Sound mixer not connected. Check that it is turned on.\n混音器未連線，請確認電源已開啟。"
+        : "");
+}
+
+function renderMediaStatus() {
+    const serverUp = isServerUp();
+    setUsable(".needs-server", serverUp);
+    setNotice("mediaNotice", serverUp ? "" : SERVER_LOST_TEXT);
 }
 
 function renderChannel(ch) {
-    updateFaderPosition(ch.id, ch.fader);
+    const strip = stripOf(ch.id);
+    updateFaderPosition(strip[0], stripLevel(strip));
     updateGainKnob(ch.id, ch.gain !== undefined ? ch.gain : 0.5);
     updatePhantomState(ch.id, !!ch.phantom);
-    updateMuteState(ch.id, ch.mute);
-    updateChannelName(ch.id, ch.name);
+    updateMuteState(strip);
 }
 
 function updateGainKnob(chId, gainVal) {
@@ -213,27 +243,14 @@ function updateFaderPosition(chId, faderVal) {
 
     const pct = Math.max(0, Math.min(1, faderVal));
 
-    if (currentLayout === "cols") {
-        // Vertical track
-        const trackHeight = container.clientHeight || 200;
-        const topPx = (1 - pct) * trackHeight;
-        cap.style.top = `${topPx}px`;
-        cap.style.left = "50%";
-        fill.style.height = `${pct * 100}%`;
-        fill.style.width = "100%";
-        fill.style.top = "auto";
-        fill.style.bottom = "0";
-    } else {
-        // Horizontal track (rows mode)
-        const trackWidth = container.clientWidth || 200;
-        const leftPx = pct * trackWidth;
-        cap.style.left = `${leftPx}px`;
-        cap.style.top = "50%";
-        fill.style.width = `${pct * 100}%`;
-        fill.style.height = "100%";
-        fill.style.top = "0";
-        fill.style.bottom = "auto";
-    }
+    const trackWidth = container.clientWidth || 200;
+    const leftPx = pct * trackWidth;
+    cap.style.left = `${leftPx}px`;
+    cap.style.top = "50%";
+    fill.style.width = `${pct * 100}%`;
+    fill.style.height = "100%";
+    fill.style.top = "0";
+    fill.style.bottom = "auto";
 }
 
 function updateMainFaderPosition(faderVal) {
@@ -257,345 +274,174 @@ function updatePhantomState(chId, isPhantom) {
     if (!btn) return;
     btn.classList.toggle("active", !!isPhantom);
     btn.setAttribute("aria-pressed", isPhantom ? "true" : "false");
+    btn.textContent = isPhantom ? "48V ON 開" : "48V OFF 關";
 }
 
-// The icon shows the current state: a plain mic/speaker while live,
-// the crossed-out icon on a red button while muted.
+// The button shows the current state: ON with a plain mic/speaker while live,
+// MUTED on red with the crossed-out icon while muted.
 function setMuteButton(btn, isMuted, icon) {
     if (!btn) return;
     btn.classList.toggle("active", !!isMuted);
     btn.setAttribute("aria-pressed", isMuted ? "true" : "false");
     const use = btn.querySelector("use");
     if (use) use.setAttribute("href", `#icon-${icon}${isMuted ? "-off" : ""}`);
+    btn.querySelector(".mute-en").textContent = isMuted ? "MUTED" : "ON";
+    btn.querySelector(".mute-zh").textContent = isMuted ? "靜音" : "開啟";
 }
 
-function updateMuteState(chId, isMuted) {
-    setMuteButton(document.getElementById(`mute-btn-${chId}`), isMuted, "mic");
+function stripLevel(strip) {
+    const first = state.channels[strip[0]];
+    return first ? first.fader : 0;
+}
+
+// Only "muted" when every side is silent, so MUTED never shows while sound is heard.
+function isStripMuted(strip) {
+    return strip.every((ch) => state.channels[ch] && state.channels[ch].mute);
+}
+
+function updateMuteState(strip) {
+    setMuteButton(document.getElementById(`mute-btn-${strip[0]}`), isStripMuted(strip), "mic");
 }
 
 function updateMainMuteState(isMuted) {
     setMuteButton(document.getElementById("mute-btn-main"), isMuted, "speaker");
 }
 
-function updateChannelName(chId, name) {
-    const label = document.getElementById(`name-label-${chId}`);
-    if (label) {
-        label.textContent = name;
-    }
-}
-
-// --- Layout Mode Toggle (Cols vs Rows) ---
-
-function toggleLayoutMode() {
-    const surface = document.getElementById("mixerSurface");
-    const toggleText = document.getElementById("layoutToggleText");
-
-    if (currentLayout === "cols") {
-        currentLayout = "rows";
-        surface.classList.remove("cols-layout");
-        surface.classList.add("rows-layout");
-        toggleText.textContent = "COLS";
-    } else {
-        currentLayout = "cols";
-        surface.classList.remove("rows-layout");
-        surface.classList.add("cols-layout");
-        toggleText.textContent = "ROWS";
-    }
-
-    localStorage.setItem("xr12_layout_mode", currentLayout);
-    refreshAllFaderPositions();
-}
-
 // --- User Interaction: Touch / Mouse Fader Dragging ---
 
 function setupFaderInteractions() {
-    for (let ch = 1; ch <= NUM_CHANNELS; ch++) {
-        setupSingleFader(ch);
-    }
-    setupMainFader();
+    STRIPS.forEach((strip) => {
+        setupFader(document.getElementById(`fader-container-${strip[0]}`), {
+            channel: strip[0],
+            getLevel: () => stripLevel(strip),
+            setLevel: (level) => {
+                strip.forEach((ch) => { if (state.channels[ch]) state.channels[ch].fader = level; });
+                updateFaderPosition(strip[0], level);
+            },
+            send: (level) => strip.forEach((ch) => {
+                sendWs({ action: "set_channel_fader", channel: ch, value: level });
+            }),
+        });
+    });
+    setupFader(document.getElementById("fader-container-main"), {
+        channel: null,
+        getLevel: () => state.main.fader,
+        setLevel: (level) => {
+            state.main.fader = level;
+            updateMainFaderPosition(level);
+        },
+        send: (level) => sendWs({ action: "set_main_fader", value: level }),
+    });
 }
 
-// Horizontal faders let a finger swipe up or down over them to scroll the page
-// (CSS touch-action: pan-y). So a touch doesn't move the fader straight away:
-// it starts a drag once the finger goes sideways, or sets the level on a tap.
-// A swipe up or down leaves the level alone. Mouse input starts a drag at once.
+// A finger can swipe up or down over a fader to scroll the page (CSS
+// touch-action: pan-y), so a touch only becomes a drag once it goes sideways.
 const TOUCH_SLOP_PX = 8;
 
-function addFaderPointerDown(container, isHorizontal, startDrag) {
+// Dragging moves the level by the distance dragged, from wherever it is now.
+// Touching or clicking the track never makes the volume jump to that point.
+function setupFader(container, { channel, getLevel, setLevel, send }) {
+    if (!container) return;
     let pending = null; // touch that hasn't been read as a drag or a scroll yet
+    let drag = null;    // { id, x, startLevel, level } while dragging
+
+    const clamp = (v) => Math.max(0, Math.min(1, v));
+
+    const startDrag = (e) => {
+        if (isDraggingFader) return; // another finger is already on a fader
+        isDraggingFader = true;
+        activeDragChannel = channel;
+        drag = { id: e.pointerId, x: e.clientX, startLevel: getLevel(), level: getLevel() };
+        try { container.setPointerCapture(e.pointerId); } catch (_) { }
+    };
 
     container.addEventListener("pointerdown", (e) => {
         e.preventDefault();
-        if (e.pointerType !== "mouse" && isHorizontal()) {
+        if (e.pointerType === "mouse") {
+            if (e.button === 0) startDrag(e);
+        } else {
             pending = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        }
+    });
+
+    container.addEventListener("pointermove", (e) => {
+        if (pending && e.pointerId === pending.id) {
+            const dx = Math.abs(e.clientX - pending.x);
+            const dy = Math.abs(e.clientY - pending.y);
+            if (dx >= TOUCH_SLOP_PX && dx > dy) {
+                pending = null;
+                startDrag(e);
+            } else if (dy >= TOUCH_SLOP_PX) {
+                pending = null; // scrolling the page
+            }
             return;
         }
-        startDrag(e);
-    });
-
-    // Registered before the fader's own move / up handlers, so they see the drag
-    // that this starts.
-    container.addEventListener("pointermove", (e) => {
-        if (!pending || e.pointerId !== pending.id) return;
-        const dx = Math.abs(e.clientX - pending.x);
-        const dy = Math.abs(e.clientY - pending.y);
-        if (dx >= TOUCH_SLOP_PX && dx > dy) {
-            pending = null;
-            startDrag(e);
-        } else if (dy >= TOUCH_SLOP_PX) {
-            pending = null; // scrolling the page
-        }
-    });
-
-    container.addEventListener("pointerup", (e) => {
-        if (!pending || e.pointerId !== pending.id) return;
-        pending = null;
-        startDrag(e); // a tap: the fader's pointerup handler then finishes it
-    });
-
-    container.addEventListener("pointercancel", () => {
-        pending = null; // the browser took the touch for scrolling
-    });
-}
-
-function setupSingleFader(chId) {
-    const container = document.getElementById(`fader-container-${chId}`);
-    const cap = document.getElementById(`fader-cap-${chId}`);
-    if (!container || !cap) return;
-
-    let dragValue = null; // last value the user dragged to
-
-    const handlePointerMove = (e) => {
-        if (!isDraggingFader || activeDragChannel !== chId) return;
-
-        const rect = container.getBoundingClientRect();
-        let normalized = 0.0;
-
-        if (currentLayout === "cols") {
-            const offsetY = e.clientY - rect.top;
-            normalized = Math.max(0.0, Math.min(1.0, 1.0 - offsetY / rect.height));
-        } else {
-            const offsetX = e.clientX - rect.left;
-            normalized = Math.max(0.0, Math.min(1.0, offsetX / rect.width));
-        }
-
-        updateFaderPosition(chId, normalized);
-        dragValue = normalized;
+        if (!drag || e.pointerId !== drag.id) return;
+        const width = container.getBoundingClientRect().width || 1;
+        drag.level = clamp(drag.startLevel + (e.clientX - drag.x) / width);
+        setLevel(drag.level);
 
         const now = Date.now();
         if (now - lastSendTime > THROTTLE_MS) {
             lastSendTime = now;
-            sendWs({
-                action: "set_channel_fader",
-                channel: chId,
-                value: normalized
-            });
+            send(drag.level);
         }
-    };
-
-    const handlePointerUp = (e) => {
-        if (isDraggingFader && activeDragChannel === chId) {
-            isDraggingFader = false;
-            activeDragChannel = null;
-            try { container.releasePointerCapture(e.pointerId); } catch (_) { }
-
-            const rect = container.getBoundingClientRect();
-            let normalized = 0.0;
-            if (currentLayout === "cols") {
-                const offsetY = e.clientY - rect.top;
-                normalized = Math.max(0.0, Math.min(1.0, 1.0 - offsetY / rect.height));
-            } else {
-                const offsetX = e.clientX - rect.left;
-                normalized = Math.max(0.0, Math.min(1.0, offsetX / rect.width));
-            }
-
-            sendWs({
-                action: "set_channel_fader",
-                channel: chId,
-                value: normalized
-            });
-        }
-    };
-
-    addFaderPointerDown(container, () => currentLayout !== "cols", (e) => {
-        isDraggingFader = true;
-        activeDragChannel = chId;
-        try { container.setPointerCapture(e.pointerId); } catch (_) { }
-
-        const rect = container.getBoundingClientRect();
-        let normalized = 0.0;
-        if (currentLayout === "cols") {
-            const offsetY = e.clientY - rect.top;
-            normalized = Math.max(0.0, Math.min(1.0, 1.0 - offsetY / rect.height));
-        } else {
-            const offsetX = e.clientX - rect.left;
-            normalized = Math.max(0.0, Math.min(1.0, offsetX / rect.width));
-        }
-
-        updateFaderPosition(chId, normalized);
-        dragValue = normalized;
-
-        sendWs({
-            action: "set_channel_fader",
-            channel: chId,
-            value: normalized
-        });
     });
 
-    // A cancelled pointer (OS gesture, notification) has no real drop point and
-    // may report 0,0: end the drag and keep the last dragged-to value.
-    const handlePointerCancel = (e) => {
-        if (isDraggingFader && activeDragChannel === chId) {
-            isDraggingFader = false;
-            activeDragChannel = null;
-            try { container.releasePointerCapture(e.pointerId); } catch (_) { }
-            if (dragValue !== null) {
-                sendWs({ action: "set_channel_fader", channel: chId, value: dragValue });
-            }
-        }
-    };
-
-    container.addEventListener("pointermove", handlePointerMove);
-    container.addEventListener("pointerup", handlePointerUp);
-    container.addEventListener("pointercancel", handlePointerCancel);
-
-    // Mouse wheel micro adjustments
-    container.addEventListener("wheel", (e) => {
-        e.preventDefault();
-        const currentFader = state.channels[chId] ? state.channels[chId].fader : 0.0;
-        const delta = e.deltaY < 0 ? 0.02 : -0.02;
-        const newFader = Math.max(0.0, Math.min(1.0, currentFader + delta));
-
-        updateFaderPosition(chId, newFader);
-
-        sendWs({
-            action: "set_channel_fader",
-            channel: chId,
-            value: newFader
-        });
-    }, { passive: false });
-}
-
-function setupMainFader() {
-    const container = document.getElementById("fader-container-main");
-    const cap = document.getElementById("fader-cap-main");
-    if (!container || !cap) return;
-
-    let dragValue = null; // last value the user dragged to
-
-    const handlePointerMove = (e) => {
-        if (!isDraggingFader || activeDragChannel !== null) return;
-
-        const rect = container.getBoundingClientRect();
-        const offsetX = e.clientX - rect.left;
-        const normalized = Math.max(0.0, Math.min(1.0, offsetX / rect.width));
-
-        updateMainFaderPosition(normalized);
-        dragValue = normalized;
-
-        const now = Date.now();
-        if (now - lastSendTime > THROTTLE_MS) {
-            lastSendTime = now;
-            sendWs({
-                action: "set_main_fader",
-                value: normalized
-            });
-        }
-    };
-
-    const handlePointerUp = (e) => {
-        if (isDraggingFader && activeDragChannel === null) {
-            isDraggingFader = false;
-            try { container.releasePointerCapture(e.pointerId); } catch (_) { }
-
-            const rect = container.getBoundingClientRect();
-            const offsetX = e.clientX - rect.left;
-            const normalized = Math.max(0.0, Math.min(1.0, offsetX / rect.width));
-            sendWs({
-                action: "set_main_fader",
-                value: normalized
-            });
-        }
-    };
-
-    addFaderPointerDown(container, () => true, (e) => {
-        isDraggingFader = true;
+    // Always finish at the last dragged-to level: a cancelled pointer (OS
+    // gesture, notification) may report 0,0 as its position.
+    const finish = (e) => {
+        if (pending && e.pointerId === pending.id) pending = null;
+        if (!drag || e.pointerId !== drag.id) return;
+        const { level, startLevel } = drag;
+        drag = null;
+        isDraggingFader = false;
         activeDragChannel = null;
-        try { container.setPointerCapture(e.pointerId); } catch (_) { }
-
-        const rect = container.getBoundingClientRect();
-        const offsetX = e.clientX - rect.left;
-        const normalized = Math.max(0.0, Math.min(1.0, offsetX / rect.width));
-
-        updateMainFaderPosition(normalized);
-        dragValue = normalized;
-
-        sendWs({
-            action: "set_main_fader",
-            value: normalized
-        });
-    });
-
-    // See setupSingleFader: never derive a level from a cancel's coordinates.
-    const handlePointerCancel = (e) => {
-        if (isDraggingFader && activeDragChannel === null) {
-            isDraggingFader = false;
-            try { container.releasePointerCapture(e.pointerId); } catch (_) { }
-            if (dragValue !== null) {
-                sendWs({ action: "set_main_fader", value: dragValue });
-            }
+        if (level !== startLevel) {
+            setLevel(level);
+            send(level);
         }
     };
-
-    container.addEventListener("pointermove", handlePointerMove);
-    container.addEventListener("pointerup", handlePointerUp);
-    container.addEventListener("pointercancel", handlePointerCancel);
+    container.addEventListener("pointerup", finish);
+    container.addEventListener("pointercancel", finish);
+    container.addEventListener("lostpointercapture", (e) => {
+        // A touch is first captured by the part of the fader under the finger;
+        // that part losing it to the container is the start of a drag, not the end.
+        if (e.target === container) finish(e);
+    });
 
     container.addEventListener("wheel", (e) => {
         e.preventDefault();
-        const currentFader = state.main ? state.main.fader : 0.75;
-        const delta = e.deltaY < 0 ? 0.02 : -0.02;
-        const newFader = Math.max(0.0, Math.min(1.0, currentFader + delta));
-
-        updateMainFaderPosition(newFader);
-
-        sendWs({
-            action: "set_main_fader",
-            value: newFader
-        });
+        const level = clamp(getLevel() + (e.deltaY < 0 ? 0.02 : -0.02));
+        setLevel(level);
+        send(level);
     }, { passive: false });
 }
 
 // --- Channel Control Actions ---
 
 function togglePhantom(chId) {
-    const current = state.channels[chId] ? !!state.channels[chId].phantom : false;
-    const newPhantom = !current;
-    if (state.channels[chId]) state.channels[chId].phantom = newPhantom;
-    updatePhantomState(chId, newPhantom);
-
-    if (ws && ws.readyState === WebSocket.OPEN) {
-        sendWs({
-            action: "set_channel_phantom",
-            channel: chId,
-            phantom: newPhantom
-        });
-    } else {
-        fetch(`/api/channel/${chId}/phantom?phantom=${newPhantom}`, { method: "POST" }).catch(() => {});
-    }
+    const turnOn = !(state.channels[chId] && state.channels[chId].phantom);
+    const name = document.getElementById(`channel-name-${chId}`).textContent;
+    askConfirm({
+        title: turnOn ? `Turn on 48V? 開啟供電？\n${name}` : `Turn off 48V? 關閉供電？\n${name}`,
+        message: turnOn
+            ? "Only for microphones that need power. It can make a loud pop, so mute the channel first.\n僅供需要供電的麥克風使用。可能產生爆音，請先靜音。"
+            : "A microphone that needs power will stop working. It can make a loud pop, so mute the channel first.\n需要供電的麥克風將無法使用。可能產生爆音，請先靜音。",
+        ok: turnOn ? "Turn on 開啟" : "Turn off 關閉",
+        danger: true,
+        onOk: () => sendCommand("set_channel_phantom", { channel: chId, phantom: turnOn }),
+    });
 }
 
 function toggleMute(chId) {
-    const current = state.channels[chId] ? state.channels[chId].mute : false;
-    const newMute = !current;
-    if (state.channels[chId]) state.channels[chId].mute = newMute;
-    updateMuteState(chId, newMute);
-
-    sendWs({
-        action: "set_channel_mute",
-        channel: chId,
-        mute: newMute
+    const strip = stripOf(chId);
+    const mute = !isStripMuted(strip);
+    strip.forEach((ch) => {
+        if (state.channels[ch]) state.channels[ch].mute = mute;
+        sendWs({ action: "set_channel_mute", channel: ch, mute });
     });
+    updateMuteState(strip);
 }
 
 function toggleMainMute() {
@@ -610,46 +456,57 @@ function toggleMainMute() {
     });
 }
 
-function promptRename(chId) {
-    const currentName = state.channels[chId] ? state.channels[chId].name : `Mic ${chId}`;
-    const newName = prompt(`Rename Channel ${chId}:`, currentName);
-    if (newName !== null && newName.trim() !== "") {
-        handleNameChange(chId, newName.trim());
-    }
-}
-
-function handleNameChange(chId, newName) {
-    const clean = newName.trim().substring(0, 16);
-    if (state.channels[chId]) state.channels[chId].name = clean;
-    updateChannelName(chId, clean);
-
-    sendWs({
-        action: "set_channel_name",
-        channel: chId,
-        name: clean
-    });
-    showToast(`Channel ${chId} renamed to "${clean}"`);
-}
-
 async function triggerSync() {
     try {
         const resp = await fetch("/api/sync", { method: "POST" });
         if (resp.ok) {
-            showToast("Syncing with XR12...");
+            showToast("Reading levels from the mixer… 正在讀取混音器…");
         }
     } catch (e) {
-        showToast("Sync error: Network unavailable");
+        showToast("Could not reach the booth computer 無法連線到控制電腦");
     }
 }
+
+let toastTimer = null;
 
 function showToast(message) {
     const toast = document.getElementById("toast");
     if (!toast) return;
     toast.textContent = message;
     toast.classList.add("show");
-    setTimeout(() => {
-        toast.classList.remove("show");
-    }, 2400);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 4000);
+}
+
+// Send a command, or say so when there is no connection to send it on.
+function sendCommand(action, payload = {}) {
+    if (isServerUp()) {
+        sendWs({ action, ...payload });
+        return true;
+    }
+    showToast("Not sent, reconnecting… 未送出，正在重新連線…");
+    return false;
+}
+
+// --- Yes / No Question ---
+
+let confirmAction = null;
+
+function askConfirm({ title, message, ok, danger, onOk }) {
+    confirmAction = onOk;
+    document.getElementById("confirmTitle").textContent = title;
+    document.getElementById("confirmMessage").textContent = message;
+    const okBtn = document.getElementById("confirmOk");
+    okBtn.textContent = ok;
+    okBtn.className = `btn ${danger ? "confirm-danger" : "confirm-ok"}`;
+    document.getElementById("confirmModal").classList.add("open");
+}
+
+function closeConfirm(accepted) {
+    document.getElementById("confirmModal").classList.remove("open");
+    const action = confirmAction;
+    confirmAction = null;
+    if (accepted && action) action();
 }
 
 function setupGainKnobs() {
@@ -745,11 +602,7 @@ function setupSingleGainKnob(chId) {
 // --- Reposition Faders on Resize / Orientation Change ---
 
 function refreshAllFaderPositions() {
-    for (let ch = 1; ch <= NUM_CHANNELS; ch++) {
-        if (state.channels[ch]) {
-            updateFaderPosition(ch, state.channels[ch].fader);
-        }
-    }
+    STRIPS.forEach((strip) => updateFaderPosition(strip[0], stripLevel(strip)));
     if (state.main) {
         updateMainFaderPosition(state.main.fader);
     }
@@ -766,16 +619,14 @@ function switchMainTab(tab) {
     const viewMixer = document.getElementById("tabViewMixer");
     const viewMedia = document.getElementById("tabViewMedia");
     const viewSwitcher = document.getElementById("tabViewSwitcher");
-    const layoutToggleBtn = document.getElementById("layoutToggleBtn");
 
     if (btnMixer) btnMixer.classList.toggle("active", tab === "mixer");
     if (btnSwitcher) btnSwitcher.classList.toggle("active", tab === "switcher");
+    document.getElementById("liveHymnBadge").classList.toggle("active", tab === "media");
 
     if (viewMixer) viewMixer.style.display = (tab === "mixer") ? "flex" : "none";
     if (viewMedia) viewMedia.style.display = (tab === "media") ? "flex" : "none";
     if (viewSwitcher) viewSwitcher.style.display = (tab === "switcher") ? "flex" : "none";
-
-    if (layoutToggleBtn) layoutToggleBtn.style.display = "none";
 
     if (tab === "mixer") {
         setTimeout(refreshAllFaderPositions, 50);
@@ -785,39 +636,62 @@ function switchMainTab(tab) {
 // --- PPT Actions ---
 
 function sendPptAction(cmd) {
-    showToast("正在执行: " + cmd + "...");
-    sendWs({
-        action: "ppt_action",
-        command: cmd
-    });
+    if (sendCommand("ppt_action", { command: cmd })) showToast("Working… 處理中…");
 }
 
 function confirmKillTasks() {
-    const modal = document.getElementById("confirmKillModal");
-    if (modal) {
-        modal.classList.add("open");
-    } else if (confirm("确定要强制关闭 PowerPoint 和 Chrome 诗歌投影进程吗？")) {
-        sendPptAction("kill_tasks");
-    }
+    askConfirm({
+        title: "Close programs? 關閉程式？",
+        message: "PowerPoint and Chrome will close on the booth computer, and the projector will stop showing them. Unsaved work is lost.\n控制電腦上的 PowerPoint 和 Chrome 將會關閉，投影畫面會中斷，未儲存的內容會遺失。",
+        ok: "Close 關閉",
+        danger: true,
+        onOk: () => sendPptAction("kill_tasks"),
+    });
 }
 
-function closeKillModal() {
-    const modal = document.getElementById("confirmKillModal");
-    if (modal) modal.classList.remove("open");
+function confirmDownload() {
+    askConfirm({
+        title: "Download this week's slides? 下載本週投影片？",
+        message: "Chrome will close, including the hymn on the projector. Do this before the service.\nChrome 將會關閉，包括投影中的詩歌。請在聚會前操作。",
+        ok: "Download 下載",
+        onOk: () => sendPptAction("download_ppt"),
+    });
 }
 
-function doKillTasks() {
-    closeKillModal();
-    sendPptAction("kill_tasks");
+// --- What Is on the Projector ---
+
+let projectorShowing = null; // "slides", "hymn" or null when the server can't tell
+
+function renderShowing(showing) {
+    projectorShowing = showing;
+    document.querySelectorAll(".show-btn").forEach((btn) => {
+        const active = btn.dataset.show === showing;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
 }
 
 // --- Hymn Remote Controls ---
 
+let pendingHymn = null; // number this console just sent, until the server confirms it
+
+function sendHymn(num) {
+    if (sendCommand("set_hymn", { num })) pendingHymn = num;
+}
+
+// Choosing a hymn doesn't bring it to the front, so say when it isn't showing.
+function reportHymnSent(num) {
+    if (pendingHymn === null || num !== pendingHymn) return;
+    pendingHymn = null;
+    showToast(projectorShowing === "hymn"
+        ? `Hymn ${num} sent 詩歌已送出`
+        : `Hymn ${num} is ready. To show it, tap Hymn at the top. 詩歌已準備好，請點選上方「詩歌」顯示。`);
+}
+
 function updateHymnDisplay(num) {
-    const liveBadge = document.getElementById("liveHymnBadge");
-    const displayNum = num || "901";
-    const text = `HYMN: ${displayNum}`;
-    if (liveBadge) liveBadge.textContent = text;
+    const text = `Hymn ${num || "901"}`;
+    document.getElementById("liveHymnText").textContent = text;
+    document.getElementById("showHymnText").textContent = text;
 }
 
 function renderHymnHistory(historyList) {
@@ -826,12 +700,12 @@ function renderHymnHistory(historyList) {
     container.innerHTML = "";
     historyList.slice(0, 6).forEach((item) => {
         if (!item.num) return;
-        const tag = document.createElement("span");
+        const tag = document.createElement("button");
         tag.className = "history-tag-item";
         tag.textContent = item.num;
         tag.title = `${item.num} (${item.time || ''})`;
         tag.onclick = () => {
-            sendPresetHymn(item.num);
+            sendHymn(item.num);
         };
         container.appendChild(tag);
     });
@@ -843,19 +717,9 @@ function sendHymnFromInput() {
     const num = input.value.trim().toUpperCase();
     if (!num) return;
 
-    sendWs({
-        action: "set_hymn",
-        num: num
-    });
+    sendHymn(num);
     input.value = "";
     updateHymnSendButton();
-}
-
-function sendPresetHymn(num) {
-    sendWs({
-        action: "set_hymn",
-        num: num
-    });
 }
 
 function sendScrollCommand(direction) {
@@ -880,7 +744,7 @@ function setupHymnInteractions() {
     if (keypad && input) {
         keypad.querySelectorAll(".key-btn").forEach((btn) => {
             btn.addEventListener("click", () => {
-                const val = btn.textContent.trim();
+                const val = btn.dataset.key;
                 if (val === "Del") {
                     input.value = input.value.slice(0, -1);
                 } else if (val === "B") {
@@ -968,8 +832,8 @@ function setupHymnInteractions() {
 
 let gostreamState = {
     connected: false,
-    ip: "192.168.1.72",
-    port: 19010,
+    ip: "", // ip / port come from the server (config.json)
+    port: null,
     mock_mode: false,
     pgm: 1,
     pvw: 2,
@@ -984,134 +848,104 @@ let gostreamState = {
 let gsStreamTimerInterval = null;
 let gsStreamSeconds = 0;
 
+const GS_OFFLINE_TEXT = "Video switcher not connected 影像切換器未連線";
+
 function updateGoStreamUI(data) {
     if (!data) return;
     Object.assign(gostreamState, data);
-
-    // Connection badge
-    const dot = document.getElementById("gsConnDot");
-    const label = document.getElementById("gsConnLabel");
-    if (dot && label) {
-        dot.className = "status-dot";
-        if (gostreamState.mock_mode) {
-            dot.classList.add("mock");
-            label.textContent = "VIRTUAL";
-        } else if (gostreamState.connected) {
-            dot.classList.add("connected");
-            label.textContent = `ONLINE (${gostreamState.ip})`;
-        } else {
-            dot.classList.add("disconnected");
-            label.textContent = `OFFLINE (${gostreamState.ip})`;
-        }
-    }
-
-    // PGM / PVW buttons
-    updateGsBusButtons("gsPgmBank", gostreamState.pgm, gostreamState.pvw);
-
-    // Streaming UI
-    updateGsStreamingUI(gostreamState.streaming, gostreamState.stream_duration_sec);
-
-    // PiP UI
-    updateGsPipUI(
-        gostreamState.pip_enabled,
-        gostreamState.pip_source,
-        gostreamState.pip_position,
-        gostreamState.pip_size,
-        gostreamState.pgm
-    );
+    renderGoStream();
 }
 
-function updateGsBusButtons(bankId, activeSource, pvwSource = null) {
-    const bank = document.getElementById(bankId);
-    if (!bank) return;
-    const btns = bank.querySelectorAll(".bus-btn");
-    btns.forEach((btn) => {
-        const src = parseInt(btn.getAttribute("data-src"), 10);
-        const isPgm = src === activeSource;
-        const isPvw = pvwSource !== null && src === pvwSource;
-        btn.classList.toggle("active", isPgm);
-        btn.classList.toggle("is-pvw", !isPgm && isPvw);
+function renderGoStream() {
+    const serverUp = isServerUp();
+    const online = serverUp && (gostreamState.connected || gostreamState.mock_mode);
 
-        const modeTag = btn.querySelector(".btn-mode-tag");
-        if (modeTag) {
-            modeTag.textContent = isPgm ? "PGM" : (isPvw ? "PVW" : "");
-        }
+    const dot = document.getElementById("gsConnDot");
+    const label = document.getElementById("gsConnLabel");
+    if (dot) dot.className = `status-dot ${online ? "connected" : "disconnected"}`;
+    if (label) label.textContent = online ? "Connected 已連線" : "Not connected 未連線";
+
+    const address = document.getElementById("gsAddress");
+    if (address) address.textContent = gostreamState.ip || "–";
+
+    renderGsNotice(serverUp, online);
+    renderGsScenes(online);
+    renderGsStream(online);
+    renderGsPipSettings(online);
+}
+
+// Plain-language message when the buttons can't work, or none of them is on air.
+function renderGsNotice(serverUp, online) {
+    let text = "";
+    if (!serverUp) {
+        text = SERVER_LOST_TEXT;
+    } else if (!online) {
+        text = "Video switcher not connected. Check that it is turned on.\n影像切換器未連線，請確認電源已開啟。";
+    } else if (![1, 2].includes(Number(gostreamState.pgm))) {
+        text = "Another video input is on air. Tap a picture below to change it.\n目前播出其他影像來源，請點選下方畫面切換。";
+    }
+    setNotice("gsNotice", text);
+}
+
+function renderGsScenes(online) {
+    const grid = document.getElementById("gsSceneGrid");
+    if (!grid) return;
+    // The small picture on the buttons sits where viewers will see it.
+    grid.dataset.pipPos = gostreamState.pip_position || "bottom_right";
+    grid.dataset.pipSize = gostreamState.pip_size || "small";
+    grid.querySelectorAll(".scene-btn").forEach((btn) => {
+        const onAir = online
+            && Number(btn.dataset.camera) === Number(gostreamState.pgm)
+            && (btn.dataset.pip === "1") === !!gostreamState.pip_enabled;
+        btn.disabled = !online;
+        btn.classList.toggle("on-air", onAir);
+        btn.setAttribute("aria-pressed", onAir ? "true" : "false");
     });
 }
 
-function updateGsStreamingUI(isStreaming, durationSec) {
-    const beacon = document.getElementById("gsStreamBeacon");
-    const beaconStatus = document.getElementById("gsBeaconStatus");
-    const beaconTimer = document.getElementById("gsBeaconTimer");
+function renderGsStream(online) {
+    const btn = document.getElementById("gsStreamBtn");
+    const sub = document.getElementById("gsStreamBtnSub");
+    const isLive = !!gostreamState.streaming;
+    if (btn) {
+        btn.disabled = !online;
+        btn.classList.toggle("live", isLive);
+    }
+    if (sub) sub.textContent = isLive ? "Stop 停止直播" : "開始直播";
 
-    if (isStreaming) {
-        if (beacon) beacon.className = "stream-beacon live";
-        if (beaconStatus) beaconStatus.textContent = "STREAM: LIVE";
-
-        gsStreamSeconds = durationSec || gsStreamSeconds;
-        if (beaconTimer) beaconTimer.textContent = formatGsTime(gsStreamSeconds);
-
+    if (isLive) {
+        gsStreamSeconds = gostreamState.stream_duration_sec || gsStreamSeconds;
         if (!gsStreamTimerInterval) {
             gsStreamTimerInterval = setInterval(() => {
                 gsStreamSeconds++;
-                if (beaconTimer) beaconTimer.textContent = formatGsTime(gsStreamSeconds);
+                renderGsStreamTime();
             }, 1000);
         }
     } else {
-        if (beacon) beacon.className = "stream-beacon offline";
-        if (beaconStatus) beaconStatus.textContent = "STREAM: OFFLINE";
-        if (beaconTimer) beaconTimer.textContent = "00:00:00";
-
         gsStreamSeconds = 0;
-        if (gsStreamTimerInterval) {
-            clearInterval(gsStreamTimerInterval);
-            gsStreamTimerInterval = null;
-        }
+        clearInterval(gsStreamTimerInterval);
+        gsStreamTimerInterval = null;
     }
+    renderGsStreamTime();
 }
 
-function updateGsPipUI(enabled, source, position, size, pgmSource) {
-    const btnPipPower = document.getElementById("gsBtnPipPower");
-    const pipPowerText = document.getElementById("gsPipPowerText");
-    if (btnPipPower) btnPipPower.classList.toggle("active", !!enabled);
-    if (pipPowerText) pipPowerText.textContent = enabled ? "PIP ACTIVE" : "PIP OFF";
+function renderGsStreamTime() {
+    const main = document.getElementById("gsStreamBtnMain");
+    if (!main) return;
+    main.textContent = gostreamState.streaming ? `● LIVE ${formatGsTime(gsStreamSeconds)}` : "Start live stream";
+}
 
-    // Position buttons
-    const posButtons = document.querySelectorAll(".pip-position-layout .pip-corner-btn");
-    posButtons.forEach((btn) => {
-        btn.classList.toggle("active", btn.getAttribute("data-pos") === position);
-    });
-
-    // Size buttons (single-select radio options)
-    const sizeButtons = document.querySelectorAll(".size-btn-group .size-btn");
-    const activeSize = size || "small";
-    sizeButtons.forEach((btn) => {
-        const isSelected = btn.getAttribute("data-size") === activeSize;
-        btn.classList.toggle("active", isSelected);
-        btn.setAttribute("aria-checked", isSelected ? "true" : "false");
-    });
-
-    // Mini Monitor Screen Preview
-    const monitorScreen = document.getElementById("gsPipScreen");
-    const pipWindow = document.getElementById("gsPipWindow");
-    const monitorBgTag = document.getElementById("gsMonitorBgTag");
-    const pipWindowTag = document.getElementById("gsPipWindowTag");
-
-    const effectivePipSource = (pgmSource === 1 || pgmSource === 2)
-        ? (pgmSource === 1 ? 2 : 1)
-        : (source || 2);
-
-    const formatSourceTag = (src) => (src === 5 ? "AUX" : `CAM ${src}`);
-
-    if (monitorScreen) monitorScreen.classList.toggle("pip-off", !enabled);
-    if (monitorBgTag) monitorBgTag.textContent = formatSourceTag(pgmSource || 1);
-    if (pipWindowTag) pipWindowTag.textContent = formatSourceTag(effectivePipSource);
-
-    if (pipWindow) {
-        pipWindow.className = "pip-window";
-        pipWindow.classList.add(`pos-${position || "bottom_right"}`);
-        pipWindow.classList.add(`size-${size || "small"}`);
-    }
+function renderGsPipSettings(online) {
+    const mark = (selector, key, value) => {
+        document.querySelectorAll(selector).forEach((btn) => {
+            const selected = btn.dataset[key] === value;
+            btn.disabled = !online;
+            btn.classList.toggle("active", selected);
+            btn.setAttribute("aria-pressed", selected ? "true" : "false");
+        });
+    };
+    mark("#gsCornerPicker .corner-btn", "pos", gostreamState.pip_position);
+    mark(".gs-settings .size-btn", "size", gostreamState.pip_size);
 }
 
 function formatGsTime(totalSeconds) {
@@ -1123,133 +957,45 @@ function formatGsTime(totalSeconds) {
 }
 
 // User Actions for GoStream
-function sendGsAction(wsAction, wsPayload, restUrl) {
-    if (ws && ws.readyState === WebSocket.OPEN) {
-        sendWs({ action: wsAction, ...wsPayload });
-    } else if (restUrl) {
-        fetch(restUrl, { method: "POST" })
-            .then((res) => res.json())
-            .then((resData) => {
-                if (resData && resData.status === "error") {
-                    showToast("GoStream is offline — command not sent");
-                }
-            })
-            .catch(() => showToast("Server connection error"));
-    }
-}
-
-function gsToggleCam(source) {
-    const src = parseInt(source, 10);
-    const other = src === 1 ? 2 : 1;
-    const pgm = Number(gostreamState.pgm);
-    const pvw = Number(gostreamState.pvw);
-
-    // When CAM 1 & CAM 2 are in PGM/PVW pair, direct CUT swaps them
-    if ((pgm === 1 && pvw === 2) || (pgm === 2 && pvw === 1)) {
-        gsCut();
-        return;
-    }
-
-    // Fallback if hardware is not currently cued to the CAM 1 / CAM 2 pair
-    if (pgm === src) {
-        if (pvw !== other) {
-            gsSetPVW(other);
-            setTimeout(() => gsCut(), 60);
-        } else {
-            gsCut();
-        }
-    } else {
-        const needsPvw = pvw !== src;
-        if (needsPvw) {
-            gsSetPVW(src);
-        }
-        setTimeout(() => {
-            gsCut();
-            if (pgm !== other) {
-                setTimeout(() => gsSetPVW(other), 60);
-            }
-        }, needsPvw ? 60 : 0);
-    }
-}
-
-function gsSetPVW(source) {
-    const src = parseInt(source, 10);
-    sendGsAction("gostream_set_pvw", { source: src }, `/api/gostream/pvw/${src}`);
-}
-
-function gsCut() {
-    sendGsAction("gostream_cut", {}, "/api/gostream/cut");
+// camera: 1 = speaker, 2 = slides. pip: show the other one small in a corner.
+function gsSetScene(camera, pip) {
+    sendCommand("gostream_set_scene", { camera, pip });
 }
 
 function openGsStreamModal() {
-    const isLive = gostreamState.streaming;
-
-    // If starting stream and no confirmation needed, go direct
-    if (!isLive) {
-        confirmGsStreamActionDirect();
-        return;
-    }
-
-    // Always show confirmation modal when stopping a live stream
-    const modal = document.getElementById("gsStreamModal");
-    const title = document.getElementById("gsStreamModalTitle");
-    const msg = document.getElementById("gsStreamModalMessage");
-    const confirmBtn = document.getElementById("gsBtnConfirmStreamAction");
-
-    if (title) title.textContent = "Stop Live Stream?";
-    if (msg) msg.textContent = "Are you sure you want to stop the live stream broadcast? Viewers will be disconnected.";
-    if (confirmBtn) {
-        confirmBtn.className = "btn btn-danger";
-        confirmBtn.textContent = "Stop Stream";
-    }
-
-    if (modal) modal.style.display = "flex";
-}
-
-function closeGsStreamModal() {
-    const modal = document.getElementById("gsStreamModal");
-    if (modal) modal.style.display = "none";
-}
-
-function confirmGsStreamAction() {
-    closeGsStreamModal();
-    confirmGsStreamActionDirect();
-}
-
-function confirmGsStreamActionDirect() {
-    sendWs({ action: "gostream_toggle_stream" });
-}
-
-function gsTogglePip() {
-    sendGsAction("gostream_toggle_pip", {}, "/api/gostream/pip/toggle");
+    // Decided when the dialog opens, so that a change made on another console
+    // meanwhile can't turn "start" into "stop".
+    const stopping = !!gostreamState.streaming;
+    askConfirm({
+        title: stopping ? "Stop the live stream? 停止直播？" : "Start the live stream? 開始直播？",
+        message: stopping
+            ? "People watching online will be disconnected.\n線上觀眾將無法繼續觀看。"
+            : "People online will be able to watch.\n線上觀眾將可以看到畫面。",
+        ok: stopping ? "Stop 停止" : "Start 開始",
+        danger: stopping,
+        onOk: () => sendCommand(stopping ? "gostream_stop_stream" : "gostream_start_stream"),
+    });
 }
 
 function gsSetPipPos(pos) {
-    sendWs({ action: "gostream_set_pip_pos", pos: pos });
+    sendCommand("gostream_set_pip_pos", { pos });
 }
 
 function gsSetPipSize(size) {
-    updateGsPipUI(
-        gostreamState.pip_enabled,
-        gostreamState.pip_source,
-        gostreamState.pip_position,
-        size,
-        gostreamState.pgm
-    );
-    sendGsAction("gostream_set_pip_size", { size: size }, `/api/gostream/pip/size/${size}`);
+    sendCommand("gostream_set_pip_size", { size });
 }
 
 let activeSettingsTarget = "xr12";
 
-function openSettingsModal(ip = "192.168.1.44", port = 10024) {
-    activeSettingsTarget = (currentActiveTab === "switcher" || port === 19010) ? "gostream" : "xr12";
+// target: "xr12" or "gostream". Shows the address the server is using for it.
+function openSettingsModal(target) {
+    activeSettingsTarget = target;
     const ipInput = document.getElementById("ipInput");
     const portInput = document.getElementById("portInput");
 
-    const liveIp = activeSettingsTarget === "gostream" ? gostreamState.ip : state.ip;
-    const livePort = activeSettingsTarget === "gostream" ? gostreamState.port : state.port;
-    if (ipInput) ipInput.value = liveIp || ip;
-    if (portInput) portInput.value = livePort || port;
+    const device = target === "gostream" ? gostreamState : state;
+    if (ipInput) ipInput.value = device.ip || "";
+    if (portInput) portInput.value = device.port || "";
 
     const modal = document.getElementById("settingsModal");
     if (modal) modal.style.display = "flex";
@@ -1264,13 +1010,17 @@ function applySettings() {
     const ipInput = document.getElementById("ipInput");
     const portInput = document.getElementById("portInput");
 
-    const defaultIp = activeSettingsTarget === "gostream" ? "192.168.1.72" : "192.168.1.44";
-    const defaultPort = activeSettingsTarget === "gostream" ? 19010 : 10024;
-    const ip = (ipInput ? ipInput.value.trim() : "") || defaultIp;
-    const port = (portInput ? parseInt(portInput.value, 10) : 0) || defaultPort;
+    // A field left empty keeps the current setting.
+    const device = activeSettingsTarget === "gostream" ? gostreamState : state;
+    const ip = (ipInput ? ipInput.value.trim() : "") || device.ip;
+    const port = (portInput ? parseInt(portInput.value, 10) : 0) || device.port;
+    if (!ip || !port) {
+        showToast("Enter an IP address and port 請輸入位址和連接埠");
+        return;
+    }
 
     closeSettingsModal();
-    showToast(`Connecting to ${ip}:${port}...`);
+    showToast(`Connecting 連線中 ${ip}:${port}…`);
 
     if (activeSettingsTarget === "gostream") {
         sendWs({
@@ -1293,23 +1043,6 @@ function applySettings() {
 // --- Initialization ---
 
 window.addEventListener("DOMContentLoaded", () => {
-    // Default to rows layout
-    const savedLayout = localStorage.getItem("xr12_layout_mode");
-    if (savedLayout === "rows") {
-        currentLayout = "rows";
-    } else {
-        currentLayout = "rows";
-        localStorage.setItem("xr12_layout_mode", "rows");
-    }
-    const surface = document.getElementById("mixerSurface");
-    const toggleText = document.getElementById("layoutToggleText");
-    if (surface) {
-        surface.className = `mixer-surface ${currentLayout}-layout`;
-    }
-    if (toggleText) {
-        toggleText.textContent = currentLayout === "cols" ? "ROWS" : "COLS";
-    }
-
     setupFaderInteractions();
     setupGainKnobs();
     setupHymnInteractions();

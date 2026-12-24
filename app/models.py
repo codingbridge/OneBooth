@@ -8,7 +8,6 @@ class ChannelUpdate(BaseModel):
     gain: Optional[float] = Field(None, ge=0.0, le=1.0, description="Preamp Gain 0.0 to 1.0")
     phantom: Optional[bool] = Field(None, description="True if +48V phantom power is ON")
     mute: Optional[bool] = Field(None, description="True if muted, False if active")
-    name: Optional[str] = Field(None, max_length=16, description="Channel label name")
 
 
 class MainUpdate(BaseModel):

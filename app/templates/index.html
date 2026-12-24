@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#121418">
     <title>TCAT Audio &amp; Media Control</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=20261223d">
+    <link rel="stylesheet" href="/static/css/style.css?v=20261224k">
 </head>
 
 <body>
@@ -42,62 +42,59 @@
             <line x1="22" y1="9" x2="16" y2="15" />
             <line x1="16" y1="9" x2="22" y2="15" />
         </symbol>
+        <!-- Pictures on the video buttons -->
+        <symbol id="icon-person" viewBox="0 0 32 18">
+            <circle cx="16" cy="6.5" r="3.2" fill="currentColor" />
+            <path d="M9 18c0-4.4 3.1-7 7-7s7 2.6 7 7z" fill="currentColor" />
+        </symbol>
+        <symbol id="icon-slides" viewBox="0 0 32 18">
+            <rect x="6" y="3.5" width="14" height="2.6" rx="0.6" fill="currentColor" />
+            <rect x="6" y="8.2" width="20" height="1.5" rx="0.5" fill="currentColor" />
+            <rect x="6" y="11" width="20" height="1.5" rx="0.5" fill="currentColor" />
+            <rect x="6" y="13.8" width="13" height="1.5" rx="0.5" fill="currentColor" />
+        </symbol>
     </svg>
 
     <!-- Minimal Top Bar with Tab Switcher -->
     <header class="top-bar">
         <div class="brand-section">
             <button id="navTabMixer" class="logo-badge active" onclick="switchMainTab('mixer')"
-                title="XR12 Audio Mixer">XR12</button>
+                title="XR12 Audio Mixer">Sound<span class="tab-zh">音響</span></button>
             <button id="navTabSwitcher" class="logo-badge" onclick="switchMainTab('switcher')"
-                title="Osee GoStream Video Switcher">GOSTREAM</button>
-            <button id="layoutToggleBtn" class="btn" onclick="toggleLayoutMode()" title="Toggle Rows / Columns View"
-                style="display: none;">
-                &#9638; <span id="layoutToggleText">ROWS</span>
-            </button>
+                title="Osee GoStream Video Switcher">Video<span class="tab-zh">影像</span></button>
         </div>
-        <div>
+        <div class="top-bar-title">
             <span>TCAT</span>
         </div>
         <div class="header-actions">
             <button id="liveHymnBadge" class="live-hymn-badge" onclick="switchMainTab('media')"
-                title="PowerPoint &amp; Hymns Presentation">HYMN: 901</button>
+                title="PowerPoint &amp; Hymns Presentation"><span id="liveHymnText">Hymn</span><span class="tab-zh">詩歌</span></button>
         </div>
     </header>
 
-    <!-- TAB 1: MIXER CONSOLE -->
+    <!-- TAB 1: SOUND (XR12 MIXER) -->
     <div id="tabViewMixer" class="tab-view active">
         <div class="media-container">
             <div class="sub-bar">
-                <div class="brand-section">
-                    <div class="status-badge" onclick="openSettingsModal('192.168.1.44', 10024)"
-                        title="Mixer IP settings">
-                        <span id="statusDot" class="status-dot"></span>
-                        <span id="statusLabel">CONNECTING</span>
-                    </div>
-                    <button class="btn btn-icon" onclick="triggerSync()" title="Refresh values from physical XR12">
-                        &#128259; Synchronize XR12
-                    </button>
+                <div class="gs-status">
+                    <span id="statusDot" class="status-dot"></span>
+                    <span id="statusLabel">Connecting 連線中</span>
                 </div>
-            </div>
-            <!-- MAIN VOLUME CONTROL ON THE TOP WITH +5, 0, -5 MARKS -->
-            <section class="main-volume-top" id="mainVolumeSection">
-                <div class="main-top-label">
-                    <span class="main-badge">MAIN</span>
-                    <span class="main-sub">LR</span>
-                </div>
-                <button id="mute-btn-main" class="mute-btn master-mute-btn" onclick="toggleMainMute()"
-                    title="Mute / Unmute Main LR" aria-label="Mute Main LR" aria-pressed="false">
-                    <svg class="mute-icon" aria-hidden="true"><use href="#icon-speaker"></use></svg>
+                <button class="btn sync-btn needs-mixer" onclick="triggerSync()" title="Read every level from the mixer again">
+                    &#128259; Refresh 更新
                 </button>
+            </div>
+
+            <div class="gs-notice" id="mixerNotice" role="status" hidden></div>
+
+            <!-- Main volume -->
+            <section class="main-volume-top needs-mixer" id="mainVolumeSection">
+                <div class="main-top-label">Main volume <span>總音量</span></div>
                 <div class="fader-track-container horizontal-track" id="fader-container-main">
-                    <div class="fader-ticks-h">
-                        <div class="fader-tick-h tick-h-m5"><span class="tick-dash-h"></span><span
-                                class="tick-num-h">-5</span></div>
-                        <div class="fader-tick-h tick-h-zero"><span class="tick-dash-h"></span><span
-                                class="tick-num-h">0</span></div>
-                        <div class="fader-tick-h tick-h-p5"><span class="tick-dash-h"></span><span
-                                class="tick-num-h">+5</span></div>
+                    <div class="level-marks" aria-hidden="true">
+                        <span class="level-mark mark-m5"></span>
+                        <span class="level-mark mark-0">Normal 正常</span>
+                        <span class="level-mark mark-p5"></span>
                     </div>
                     <div class="fader-slot horizontal-slot">
                         <div class="fader-level-fill horizontal-fill master-fill" id="fader-fill-main"></div>
@@ -106,50 +103,23 @@
                         <div class="fader-cap-line horizontal-cap-line"></div>
                     </div>
                 </div>
+                <button id="mute-btn-main" class="mute-btn" onclick="toggleMainMute()"
+                    aria-label="Mute main volume" aria-pressed="false">
+                    <svg class="mute-icon" aria-hidden="true"><use href="#icon-speaker"></use></svg>
+                    <span class="mute-text"><span class="mute-en">ON</span><span class="mute-zh">開啟</span></span>
+                </button>
             </section>
 
-            <!-- CHANNELS 1 THROUGH 6 (WITH GAIN KNOB & SMALLER FADER CAPS) -->
-            <main class="mixer-surface rows-layout" id="mixerSurface">
-                <!-- Channel 1 -->
+            <!-- One strip per sound source; STRIPS in app.js says which channels each one controls -->
+            <main class="mixer-surface rows-layout needs-mixer" id="mixerSurface">
                 <div class="channel-strip" id="strip-1">
-                    <div class="strip-header">
-                        <div class="channel-tag">CH 01</div>
-                        <div class="channel-name-wrap" onclick="promptRename(1)" title="Tap to rename channel">
-                            <span id="name-label-1" class="channel-name">Mic 1</span>
-                        </div>
-                    </div>
-                    <div class="phantom-section">
-                        <button id="phantom-btn-1" class="phantom-btn" onclick="togglePhantom(1)"
-                            title="Toggle +48V Phantom Power (Channel 1)">
-                            48V
-                        </button>
-                    </div>
-                    <div class="gain-section">
-                        <div class="gain-knob-container" id="gain-container-1" title="Drag up/down to adjust Gain">
-                            <div class="knob-dial" id="knob-dial-1">
-                                <div class="knob-pointer"></div>
-                            </div>
-                            <div class="gain-label">
-                                <span class="gain-title">GAIN</span>
-                                <span id="gain-val-1" class="gain-db-readout">+24</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mute-section">
-                        <button id="mute-btn-1" class="mute-btn" onclick="toggleMute(1)"
-                            title="Mute / Unmute Channel 1" aria-label="Mute channel 1" aria-pressed="false">
-                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
-                        </button>
-                    </div>
+                    <div class="channel-tag">Speaker <span>講員</span></div>
                     <div class="fader-area">
                         <div class="fader-track-container" id="fader-container-1">
-                            <div class="fader-ticks">
-                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
-                                        class="tick-dash"></span></div>
+                            <div class="level-marks" aria-hidden="true">
+                                <span class="level-mark mark-m5"></span>
+                                <span class="level-mark mark-0">Normal 正常</span>
+                                <span class="level-mark mark-p5"></span>
                             </div>
                             <div class="fader-slot">
                                 <div class="fader-level-fill" id="fader-fill-1"></div>
@@ -159,48 +129,20 @@
                             </div>
                         </div>
                     </div>
+                    <button id="mute-btn-1" class="mute-btn" onclick="toggleMute(1)"
+                        aria-label="Mute Speaker 講員" aria-pressed="false">
+                        <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
+                        <span class="mute-text"><span class="mute-en">ON</span><span class="mute-zh">開啟</span></span>
+                    </button>
                 </div>
-
-                <!-- Channel 2 -->
                 <div class="channel-strip" id="strip-2">
-                    <div class="strip-header">
-                        <div class="channel-tag">CH 02</div>
-                        <div class="channel-name-wrap" onclick="promptRename(2)" title="Tap to rename channel">
-                            <span id="name-label-2" class="channel-name">Mic 2</span>
-                        </div>
-                    </div>
-                    <div class="phantom-section">
-                        <button id="phantom-btn-2" class="phantom-btn" onclick="togglePhantom(2)"
-                            title="Toggle +48V Phantom Power (Channel 2)">
-                            48V
-                        </button>
-                    </div>
-                    <div class="gain-section">
-                        <div class="gain-knob-container" id="gain-container-2" title="Drag up/down to adjust Gain">
-                            <div class="knob-dial" id="knob-dial-2">
-                                <div class="knob-pointer"></div>
-                            </div>
-                            <div class="gain-label">
-                                <span class="gain-title">GAIN</span>
-                                <span id="gain-val-2" class="gain-db-readout">+24</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mute-section">
-                        <button id="mute-btn-2" class="mute-btn" onclick="toggleMute(2)"
-                            title="Mute / Unmute Channel 2" aria-label="Mute channel 2" aria-pressed="false">
-                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
-                        </button>
-                    </div>
+                    <div class="channel-tag">Interpreter <span>翻譯</span></div>
                     <div class="fader-area">
                         <div class="fader-track-container" id="fader-container-2">
-                            <div class="fader-ticks">
-                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
-                                        class="tick-dash"></span></div>
+                            <div class="level-marks" aria-hidden="true">
+                                <span class="level-mark mark-m5"></span>
+                                <span class="level-mark mark-0">Normal 正常</span>
+                                <span class="level-mark mark-p5"></span>
                             </div>
                             <div class="fader-slot">
                                 <div class="fader-level-fill" id="fader-fill-2"></div>
@@ -210,48 +152,20 @@
                             </div>
                         </div>
                     </div>
+                    <button id="mute-btn-2" class="mute-btn" onclick="toggleMute(2)"
+                        aria-label="Mute Interpreter 翻譯" aria-pressed="false">
+                        <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
+                        <span class="mute-text"><span class="mute-en">ON</span><span class="mute-zh">開啟</span></span>
+                    </button>
                 </div>
-
-                <!-- Channel 3 -->
                 <div class="channel-strip" id="strip-3">
-                    <div class="strip-header">
-                        <div class="channel-tag">CH 03</div>
-                        <div class="channel-name-wrap" onclick="promptRename(3)" title="Tap to rename channel">
-                            <span id="name-label-3" class="channel-name">Mic 3</span>
-                        </div>
-                    </div>
-                    <div class="phantom-section">
-                        <button id="phantom-btn-3" class="phantom-btn" onclick="togglePhantom(3)"
-                            title="Toggle +48V Phantom Power (Channel 3)">
-                            48V
-                        </button>
-                    </div>
-                    <div class="gain-section">
-                        <div class="gain-knob-container" id="gain-container-3" title="Drag up/down to adjust Gain">
-                            <div class="knob-dial" id="knob-dial-3">
-                                <div class="knob-pointer"></div>
-                            </div>
-                            <div class="gain-label">
-                                <span class="gain-title">GAIN</span>
-                                <span id="gain-val-3" class="gain-db-readout">+24</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mute-section">
-                        <button id="mute-btn-3" class="mute-btn" onclick="toggleMute(3)"
-                            title="Mute / Unmute Channel 3" aria-label="Mute channel 3" aria-pressed="false">
-                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
-                        </button>
-                    </div>
+                    <div class="channel-tag">Piano <span>鋼琴</span></div>
                     <div class="fader-area">
                         <div class="fader-track-container" id="fader-container-3">
-                            <div class="fader-ticks">
-                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
-                                        class="tick-dash"></span></div>
+                            <div class="level-marks" aria-hidden="true">
+                                <span class="level-mark mark-m5"></span>
+                                <span class="level-mark mark-0">Normal 正常</span>
+                                <span class="level-mark mark-p5"></span>
                             </div>
                             <div class="fader-slot">
                                 <div class="fader-level-fill" id="fader-fill-3"></div>
@@ -261,99 +175,20 @@
                             </div>
                         </div>
                     </div>
+                    <button id="mute-btn-3" class="mute-btn" onclick="toggleMute(3)"
+                        aria-label="Mute Piano 鋼琴" aria-pressed="false">
+                        <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
+                        <span class="mute-text"><span class="mute-en">ON</span><span class="mute-zh">開啟</span></span>
+                    </button>
                 </div>
-
-                <!-- Channel 4 -->
-                <div class="channel-strip" id="strip-4">
-                    <div class="strip-header">
-                        <div class="channel-tag">CH 04</div>
-                        <div class="channel-name-wrap" onclick="promptRename(4)" title="Tap to rename channel">
-                            <span id="name-label-4" class="channel-name">Mic 4</span>
-                        </div>
-                    </div>
-                    <div class="phantom-section">
-                        <button id="phantom-btn-4" class="phantom-btn" onclick="togglePhantom(4)"
-                            title="Toggle +48V Phantom Power (Channel 4)">
-                            48V
-                        </button>
-                    </div>
-                    <div class="gain-section">
-                        <div class="gain-knob-container" id="gain-container-4" title="Drag up/down to adjust Gain">
-                            <div class="knob-dial" id="knob-dial-4">
-                                <div class="knob-pointer"></div>
-                            </div>
-                            <div class="gain-label">
-                                <span class="gain-title">GAIN</span>
-                                <span id="gain-val-4" class="gain-db-readout">+24</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mute-section">
-                        <button id="mute-btn-4" class="mute-btn" onclick="toggleMute(4)"
-                            title="Mute / Unmute Channel 4" aria-label="Mute channel 4" aria-pressed="false">
-                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
-                        </button>
-                    </div>
-                    <div class="fader-area">
-                        <div class="fader-track-container" id="fader-container-4">
-                            <div class="fader-ticks">
-                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
-                                        class="tick-dash"></span></div>
-                            </div>
-                            <div class="fader-slot">
-                                <div class="fader-level-fill" id="fader-fill-4"></div>
-                            </div>
-                            <div class="fader-cap" id="fader-cap-4">
-                                <div class="fader-cap-line"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Channel 5 -->
                 <div class="channel-strip" id="strip-5">
-                    <div class="strip-header">
-                        <div class="channel-tag">CH 05</div>
-                        <div class="channel-name-wrap" onclick="promptRename(5)" title="Tap to rename channel">
-                            <span id="name-label-5" class="channel-name">Mic 5</span>
-                        </div>
-                    </div>
-                    <div class="phantom-section">
-                        <button id="phantom-btn-5" class="phantom-btn" onclick="togglePhantom(5)"
-                            title="Toggle +48V Phantom Power (Channel 5)">
-                            48V
-                        </button>
-                    </div>
-                    <div class="gain-section">
-                        <div class="gain-knob-container" id="gain-container-5" title="Drag up/down to adjust Gain">
-                            <div class="knob-dial" id="knob-dial-5">
-                                <div class="knob-pointer"></div>
-                            </div>
-                            <div class="gain-label">
-                                <span class="gain-title">GAIN</span>
-                                <span id="gain-val-5" class="gain-db-readout">+24</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mute-section">
-                        <button id="mute-btn-5" class="mute-btn" onclick="toggleMute(5)"
-                            title="Mute / Unmute Channel 5" aria-label="Mute channel 5" aria-pressed="false">
-                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
-                        </button>
-                    </div>
+                    <div class="channel-tag">Computer <span>電腦</span></div>
                     <div class="fader-area">
                         <div class="fader-track-container" id="fader-container-5">
-                            <div class="fader-ticks">
-                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
-                                        class="tick-dash"></span></div>
+                            <div class="level-marks" aria-hidden="true">
+                                <span class="level-mark mark-m5"></span>
+                                <span class="level-mark mark-0">Normal 正常</span>
+                                <span class="level-mark mark-p5"></span>
                             </div>
                             <div class="fader-slot">
                                 <div class="fader-level-fill" id="fader-fill-5"></div>
@@ -363,271 +198,295 @@
                             </div>
                         </div>
                     </div>
+                    <button id="mute-btn-5" class="mute-btn" onclick="toggleMute(5)"
+                        aria-label="Mute Computer 電腦" aria-pressed="false">
+                        <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
+                        <span class="mute-text"><span class="mute-en">ON</span><span class="mute-zh">開啟</span></span>
+                    </button>
                 </div>
+            </main>
 
-                <!-- Channel 6 -->
-                <div class="channel-strip" id="strip-6">
-                    <div class="strip-header">
-                        <div class="channel-tag">CH 06</div>
-                        <div class="channel-name-wrap" onclick="promptRename(6)" title="Tap to rename channel">
-                            <span id="name-label-6" class="channel-name">Mic 6</span>
+            <!-- Set before the service, so folded away -->
+            <details class="gs-settings">
+                <summary>Settings 設定</summary>
+                <div class="gs-setting needs-mixer">
+                    <div class="gs-setting-label">Input setup <span>輸入設定</span></div>
+                    <p class="gs-setting-hint">Set these before the service. If you are not sure, leave them alone.
+                        請在聚會前設定，不確定時請勿更改。</p>
+                    <div class="mic-setup-head">
+                        <span></span>
+                        <span>Sensitivity 靈敏度</span>
+                        <span>Mic power 供電</span>
+                    </div>
+                    <div class="mic-setup-row">
+                        <span class="mic-setup-name"><b id="channel-name-1">Speaker <span>講員</span></b><small>Channel 1 聲道 1</small></span>
+                        <div class="gain-knob-container" id="gain-container-1" title="Drag up or down 上下拖曳調整">
+                            <div class="knob-dial" id="knob-dial-1">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <span id="gain-val-1" class="gain-db-readout">+24</span>
                         </div>
+                        <button id="phantom-btn-1" class="phantom-btn" onclick="togglePhantom(1)"
+                            aria-label="48V power, Speaker 講員" aria-pressed="false">48V OFF 關</button>
                     </div>
-                    <div class="phantom-section">
-                        <button id="phantom-btn-6" class="phantom-btn" onclick="togglePhantom(6)"
-                            title="Toggle +48V Phantom Power (Channel 6)">
-                            48V
-                        </button>
+                    <div class="mic-setup-row">
+                        <span class="mic-setup-name"><b id="channel-name-2">Interpreter <span>翻譯</span></b><small>Channel 2 聲道 2</small></span>
+                        <div class="gain-knob-container" id="gain-container-2" title="Drag up or down 上下拖曳調整">
+                            <div class="knob-dial" id="knob-dial-2">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <span id="gain-val-2" class="gain-db-readout">+24</span>
+                        </div>
+                        <button id="phantom-btn-2" class="phantom-btn" onclick="togglePhantom(2)"
+                            aria-label="48V power, Interpreter 翻譯" aria-pressed="false">48V OFF 關</button>
                     </div>
-                    <div class="gain-section">
-                        <div class="gain-knob-container" id="gain-container-6" title="Drag up/down to adjust Gain">
+                    <div class="mic-setup-row">
+                        <span class="mic-setup-name"><b id="channel-name-3">Piano left <span>鋼琴左</span></b><small>Channel 3 聲道 3</small></span>
+                        <div class="gain-knob-container" id="gain-container-3" title="Drag up or down 上下拖曳調整">
+                            <div class="knob-dial" id="knob-dial-3">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <span id="gain-val-3" class="gain-db-readout">+24</span>
+                        </div>
+                        <button id="phantom-btn-3" class="phantom-btn" onclick="togglePhantom(3)"
+                            aria-label="48V power, Piano left 鋼琴左" aria-pressed="false">48V OFF 關</button>
+                    </div>
+                    <div class="mic-setup-row">
+                        <span class="mic-setup-name"><b id="channel-name-4">Piano right <span>鋼琴右</span></b><small>Channel 4 聲道 4</small></span>
+                        <div class="gain-knob-container" id="gain-container-4" title="Drag up or down 上下拖曳調整">
+                            <div class="knob-dial" id="knob-dial-4">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <span id="gain-val-4" class="gain-db-readout">+24</span>
+                        </div>
+                        <button id="phantom-btn-4" class="phantom-btn" onclick="togglePhantom(4)"
+                            aria-label="48V power, Piano right 鋼琴右" aria-pressed="false">48V OFF 關</button>
+                    </div>
+                    <div class="mic-setup-row">
+                        <span class="mic-setup-name"><b id="channel-name-5">Computer left <span>電腦左</span></b><small>Channel 5 聲道 5</small></span>
+                        <div class="gain-knob-container" id="gain-container-5" title="Drag up or down 上下拖曳調整">
+                            <div class="knob-dial" id="knob-dial-5">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <span id="gain-val-5" class="gain-db-readout">+24</span>
+                        </div>
+                        <button id="phantom-btn-5" class="phantom-btn" onclick="togglePhantom(5)"
+                            aria-label="48V power, Computer left 電腦左" aria-pressed="false">48V OFF 關</button>
+                    </div>
+                    <div class="mic-setup-row">
+                        <span class="mic-setup-name"><b id="channel-name-6">Computer right <span>電腦右</span></b><small>Channel 6 聲道 6</small></span>
+                        <div class="gain-knob-container" id="gain-container-6" title="Drag up or down 上下拖曳調整">
                             <div class="knob-dial" id="knob-dial-6">
                                 <div class="knob-pointer"></div>
                             </div>
-                            <div class="gain-label">
-                                <span class="gain-title">GAIN</span>
-                                <span id="gain-val-6" class="gain-db-readout">+24</span>
-                            </div>
+                            <span id="gain-val-6" class="gain-db-readout">+24</span>
                         </div>
-                    </div>
-                    <div class="mute-section">
-                        <button id="mute-btn-6" class="mute-btn" onclick="toggleMute(6)"
-                            title="Mute / Unmute Channel 6" aria-label="Mute channel 6" aria-pressed="false">
-                            <svg class="mute-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
-                        </button>
-                    </div>
-                    <div class="fader-area">
-                        <div class="fader-track-container" id="fader-container-6">
-                            <div class="fader-ticks">
-                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
-                                        class="tick-dash"></span></div>
-                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
-                                        class="tick-dash"></span></div>
-                            </div>
-                            <div class="fader-slot">
-                                <div class="fader-level-fill" id="fader-fill-6"></div>
-                            </div>
-                            <div class="fader-cap" id="fader-cap-6">
-                                <div class="fader-cap-line"></div>
-                            </div>
-                        </div>
+                        <button id="phantom-btn-6" class="phantom-btn" onclick="togglePhantom(6)"
+                            aria-label="48V power, Computer right 電腦右" aria-pressed="false">48V OFF 關</button>
                     </div>
                 </div>
-            </main>
+                <div class="gs-setting">
+                    <div class="gs-setting-label">Mixer address <span>混音器位址</span></div>
+                    <button class="gs-address-btn" onclick="openSettingsModal('xr12')"
+                        title="Change the mixer's IP address"><span id="mixerAddress">–</span> &#9998;</button>
+                </div>
+            </details>
         </div>
     </div>
 
-    <!-- TAB 2: PPT & HYMNS MEDIA VIEW (Option A) -->
+    <!-- TAB 2: SLIDES & HYMNS -->
     <div id="tabViewMedia" class="tab-view" style="display: none;">
         <div class="media-container">
-            <!-- PowerPoint Section -->
-            <section class="media-card ppt-card">
-                <div class="ppt-actions-grid">
-                    <button id="btnPptDownload" class="btn btn-action btn-ppt-dl"
-                        onclick="sendPptAction('download_ppt')" title="从 Google Drive 下载并打开最新 PPT">
-                        <span class="action-text">下载</span>
-                    </button>
-                    <button id="btnPptToggle" class="btn btn-action btn-ppt-switch"
-                        onclick="sendPptAction('toggle_ppt_hymn')" title="在 PowerPoint 放映和诗歌投影窗口之间切换">
-                        <span class="action-text">PPT / 诗歌</span>
-                    </button>
-                    <button class="btn btn-action btn-ppt-kill" onclick="confirmKillTasks()"
-                        title="强制关闭 PowerPoint 和 Chrome 投影进程">
-                        <span class="action-text">关闭进程</span>
-                    </button>
-                </div>
+            <div class="gs-notice" id="mediaNotice" role="status" hidden></div>
 
-                <!-- Slide Navigation Buttons -->
-                <div class="ppt-nav-grid">
-                    <button class="btn btn-nav" onclick="sendPptAction('ppt_first')" title="第一张幻灯片">第一张</button>
-                    <button class="btn btn-nav btn-nav-step" onclick="sendPptAction('ppt_previous')"
-                        title="上一张幻灯片">上一张</button>
-                    <button class="btn btn-nav btn-nav-step" onclick="sendPptAction('ppt_next')"
-                        title="下一张幻灯片">下一张</button>
-                    <button class="btn btn-nav" onclick="sendPptAction('ppt_last')" title="最后一张幻灯片">最后一张</button>
+            <!-- What is on the projector -->
+            <section class="needs-server">
+                <h2 class="scene-heading">Show on the projector <span>投影畫面</span></h2>
+                <div class="show-grid">
+                    <button class="show-btn" data-show="slides" onclick="sendPptAction('goto_ppt')" aria-pressed="false">
+                        Slides<span>投影片</span><em>SHOWING 顯示中</em>
+                    </button>
+                    <button class="show-btn" data-show="hymn" onclick="sendPptAction('display_hymn')" aria-pressed="false">
+                        <span class="show-main" id="showHymnText">Hymn</span><span>詩歌</span><em>SHOWING 顯示中</em>
+                    </button>
                 </div>
             </section>
 
-            <!-- Hymnary Remote Section -->
-            <section class="media-card hymn-card">
-                <!-- Input Display & Send -->
+            <section class="needs-server">
+                <h2 class="scene-heading">Change slide <span>切換投影片</span></h2>
+                <div class="slide-grid">
+                    <button class="big-btn step-btn" onclick="sendPptAction('ppt_previous')">← Previous<span>上一張</span></button>
+                    <button class="big-btn step-btn" onclick="sendPptAction('ppt_next')">Next →<span>下一張</span></button>
+                    <button class="big-btn" onclick="sendPptAction('ppt_first')">First 第一張</button>
+                    <button class="big-btn" onclick="sendPptAction('ppt_last')">Last 最後一張</button>
+                </div>
+            </section>
+
+            <section class="needs-server">
+                <h2 class="scene-heading">Choose a hymn <span>選擇詩歌</span></h2>
+                <div class="hymn-presets">
+                    <button class="preset-btn" onclick="sendHymn('901')"><span
+                            class="preset-num">901</span><span class="preset-label">Meeting<br>聚會</span></button>
+                    <button class="preset-btn" onclick="sendHymn('902')"><span
+                            class="preset-num">902</span><span class="preset-label">Reading<br>讀經</span></button>
+                    <button class="preset-btn" onclick="sendHymn('903')"><span
+                            class="preset-num">903</span><span class="preset-label">Bread<br>擘餅</span></button>
+                    <button class="preset-btn" onclick="sendHymn('905')"><span
+                            class="preset-num">905</span><span class="preset-label">Message<br>信息</span></button>
+                </div>
                 <div class="hymn-input-row">
-                    <input type="text" id="hymnInput" class="hymn-input-box" placeholder="输入诗歌号 (如 902)"
-                        inputmode="numeric" maxlength="5">
-                    <button id="hymnSendBtn" class="btn btn-success hymn-send-btn" onclick="sendHymnFromInput()"
-                        disabled>
-                        SEND
-                    </button>
+                    <input type="text" id="hymnInput" class="hymn-input-box" placeholder="Number 號碼"
+                        aria-label="Hymn number 詩歌號" inputmode="numeric" maxlength="5">
+                    <button id="hymnSendBtn" class="hymn-send-btn" onclick="sendHymnFromInput()"
+                        disabled>Send 送出</button>
                 </div>
-
-                <!-- Keypad with Presets Column -->
-                <div class="hymn-keypad-wrapper">
-                    <div class="hymn-presets">
-                        <button class="preset-btn" onclick="sendPresetHymn('901')"><span
-                                class="preset-num">901</span><span class="preset-label">聚会</span></button>
-                        <button class="preset-btn" onclick="sendPresetHymn('902')"><span
-                                class="preset-num">902</span><span class="preset-label">读经</span></button>
-                        <button class="preset-btn" onclick="sendPresetHymn('903')"><span
-                                class="preset-num">903</span><span class="preset-label">擘饼</span></button>
-                        <button class="preset-btn" onclick="sendPresetHymn('905')"><span
-                                class="preset-num">905</span><span class="preset-label">信息</span></button>
-                    </div>
-                    <div class="hymn-keypad" id="hymnKeypadGrid">
-                        <button class="key-btn">1</button>
-                        <button class="key-btn">2</button>
-                        <button class="key-btn">3</button>
-                        <button class="key-btn">4</button>
-                        <button class="key-btn">5</button>
-                        <button class="key-btn">6</button>
-                        <button class="key-btn">7</button>
-                        <button class="key-btn">8</button>
-                        <button class="key-btn">9</button>
-                        <button class="key-btn key-special">B</button>
-                        <button class="key-btn">0</button>
-                        <button class="key-btn key-special key-del">Del</button>
-                    </div>
+                <div class="hymn-keypad" id="hymnKeypadGrid">
+                    <button class="key-btn" data-key="1">1</button>
+                    <button class="key-btn" data-key="2">2</button>
+                    <button class="key-btn" data-key="3">3</button>
+                    <button class="key-btn" data-key="4">4</button>
+                    <button class="key-btn" data-key="5">5</button>
+                    <button class="key-btn" data-key="6">6</button>
+                    <button class="key-btn" data-key="7">7</button>
+                    <button class="key-btn" data-key="8">8</button>
+                    <button class="key-btn" data-key="9">9</button>
+                    <button class="key-btn key-special" data-key="B">B</button>
+                    <button class="key-btn" data-key="0">0</button>
+                    <button class="key-btn key-special key-del" data-key="Del" aria-label="Delete 刪除">⌫</button>
                 </div>
-
-                <!-- Scroll Actions -->
-                <div class="hymn-scroll-row">
-                    <button class="btn btn-scroll" onclick="sendScrollCommand('top')" title="回到歌词顶部">⏫ 顶部</button>
-                    <button class="btn btn-scroll" data-scroll-direction="up" title="向上翻歌词">↑ 上页</button>
-                    <button class="btn btn-scroll" onclick="sendScrollCommand('bottom')" title="跳到歌词底部">⏬ 底部</button>
-                    <button class="btn btn-scroll" data-scroll-direction="down" title="向下翻歌词">↓ 下页</button>
-                </div>
-
-                <!-- Recent Hymn History -->
                 <div class="hymn-history-wrap">
-                    <div class="history-label">最近选择:</div>
+                    <div class="history-label">Recent 最近</div>
                     <div id="hymnHistoryList" class="history-tags"></div>
                 </div>
             </section>
+
+            <section class="needs-server">
+                <h2 class="scene-heading">Move the lyrics <span>捲動歌詞</span></h2>
+                <div class="slide-grid">
+                    <button class="big-btn step-btn" data-scroll-direction="up">↑ Up<span>上頁</span></button>
+                    <button class="big-btn step-btn" data-scroll-direction="down">↓ Down<span>下頁</span></button>
+                    <button class="big-btn" onclick="sendScrollCommand('top')">Top 頂部</button>
+                    <button class="big-btn" onclick="sendScrollCommand('bottom')">Bottom 底部</button>
+                </div>
+            </section>
+
+            <!-- Used before and after the service, so folded away -->
+            <details class="gs-settings">
+                <summary>Before and after the service 聚會前後</summary>
+                <div class="gs-setting needs-server">
+                    <p class="gs-setting-hint">Get this week's slides and open them. 下載本週投影片並開啟。</p>
+                    <button class="gs-address-btn" onclick="confirmDownload()">Download slides 下載投影片</button>
+                </div>
+                <div class="gs-setting needs-server">
+                    <p class="gs-setting-hint">Close PowerPoint and Chrome on the booth computer. 關閉控制電腦上的 PowerPoint 和 Chrome。</p>
+                    <button class="gs-address-btn danger-btn" onclick="confirmKillTasks()">Close programs 關閉程式</button>
+                </div>
+            </details>
         </div>
     </div>
 
-    <!-- TAB 3: OSEE GOSTREAM VIDEO SWITCHER -->
+    <!-- TAB 3: VIDEO (OSEE GOSTREAM SWITCHER) -->
     <div id="tabViewSwitcher" class="tab-view" style="display: none;">
         <div class="media-container">
-            <!-- GoStream Sub-bar -->
             <div class="sub-bar">
-                <div class="brand-section">
-                    <div class="status-badge" onclick="openSettingsModal('192.168.1.72', 19010)"
-                        title="GoStream Switcher IP Settings">
-                        <span id="gsConnDot" class="status-dot"></span>
-                        <span id="gsConnLabel">CONNECTING</span>
-                    </div>
-                    <button class="stream-beacon offline" id="gsStreamBeacon" onclick="openGsStreamModal()"
-                        title="Live Streaming Status &amp; Controls">
-                        <span class="beacon-dot"></span>
-                        <span class="beacon-label" id="gsBeaconStatus">STREAM: OFFLINE</span>
-                        <span class="beacon-timer" id="gsBeaconTimer">00:00:00</span>
-                    </button>
+                <div class="gs-status">
+                    <span id="gsConnDot" class="status-dot"></span>
+                    <span id="gsConnLabel">Connecting 連線中</span>
                 </div>
+                <button class="stream-btn" id="gsStreamBtn" onclick="openGsStreamModal()">
+                    <span id="gsStreamBtnMain">Start live stream</span>
+                    <span class="stream-btn-sub" id="gsStreamBtnSub">開始直播</span>
+                </button>
             </div>
 
-            <!-- Video Switching Bus Card -->
-            <section class="card gs-card gs-bus-section">
-                <!-- Program (PGM) Bus -->
-                <div class="bus-row pgm-row">
-                    <div class="button-bank" id="gsPgmBank">
-                        <button class="bus-btn pgm-btn" data-src="1" onclick="gsToggleCam(1)">
-                            <span class="btn-num">1</span>
-                            <span class="btn-title">CAM 1 - Main Camera</span>
-                            <span class="btn-mode-tag" id="gsCamMode1">PGM</span>
-                        </button>
-                        <button class="bus-btn pgm-btn" data-src="2" onclick="gsToggleCam(2)">
-                            <span class="btn-num">2</span>
-                            <span class="btn-title">CAM 2 - PPT Screen</span>
-                            <span class="btn-mode-tag" id="gsCamMode2">PVW</span>
-                        </button>
-                    </div>
-                </div>
+            <!-- Shown while something needs the operator's attention -->
+            <div class="gs-notice" id="gsNotice" role="status" hidden></div>
+
+            <!-- Each button puts one complete picture on air -->
+            <h2 class="scene-heading">What viewers see <span>觀眾看到的畫面</span></h2>
+            <section class="scene-grid" id="gsSceneGrid">
+                <button class="scene-btn" data-camera="1" data-pip="0" onclick="gsSetScene(1, false)"
+                    aria-pressed="false">
+                    <span class="scene-thumb scene-person" aria-hidden="true">
+                        <svg class="scene-main"><use href="#icon-person"></use></svg>
+                        <span class="scene-on-air">ON AIR 播出中</span>
+                    </span>
+                    <span class="scene-name">Speaker</span>
+                    <span class="scene-name-zh">講員</span>
+                </button>
+                <button class="scene-btn" data-camera="2" data-pip="0" onclick="gsSetScene(2, false)"
+                    aria-pressed="false">
+                    <span class="scene-thumb scene-slides" aria-hidden="true">
+                        <svg class="scene-main"><use href="#icon-slides"></use></svg>
+                        <span class="scene-on-air">ON AIR 播出中</span>
+                    </span>
+                    <span class="scene-name">Slides</span>
+                    <span class="scene-name-zh">投影片</span>
+                </button>
+                <button class="scene-btn" data-camera="1" data-pip="1" onclick="gsSetScene(1, true)"
+                    aria-pressed="false">
+                    <span class="scene-thumb scene-person" aria-hidden="true">
+                        <svg class="scene-main"><use href="#icon-person"></use></svg>
+                        <span class="scene-inset"><svg><use href="#icon-slides"></use></svg></span>
+                        <span class="scene-on-air">ON AIR 播出中</span>
+                    </span>
+                    <span class="scene-name">Speaker + small slides</span>
+                    <span class="scene-name-zh">講員 + 小投影片</span>
+                </button>
+                <button class="scene-btn" data-camera="2" data-pip="1" onclick="gsSetScene(2, true)"
+                    aria-pressed="false">
+                    <span class="scene-thumb scene-slides" aria-hidden="true">
+                        <svg class="scene-main"><use href="#icon-slides"></use></svg>
+                        <span class="scene-inset"><svg><use href="#icon-person"></use></svg></span>
+                        <span class="scene-on-air">ON AIR 播出中</span>
+                    </span>
+                    <span class="scene-name">Slides + small speaker</span>
+                    <span class="scene-name-zh">投影片 + 小講員</span>
+                </button>
             </section>
 
-            <!-- Picture-in-Picture (PiP) Card -->
-            <section class="card pip-card">
-                <div class="section-header">
-                    <h2>PICTURE-IN-PICTURE (PIP)</h2>
-                    <div class="pip-toggle-wrap">
-                        <div class="size-btn-group" role="radiogroup" aria-label="Overlay Scale">
-                            <button class="pip-power-btn size-btn" data-size="small" role="radio" aria-checked="true"
-                                onclick="gsSetPipSize('small')">
-                                <span class="power-dot"></span>
-                                <span>1/4</span>
-                            </button>
-                            <button class="pip-power-btn size-btn" data-size="medium" role="radio" aria-checked="false"
-                                onclick="gsSetPipSize('medium')">
-                                <span class="power-dot"></span>
-                                <span>1/3</span>
-                            </button>
-                        </div>
-                        <button class="pip-power-btn" id="gsBtnPipPower" onclick="gsTogglePip()">
-                            <span class="power-dot" id="gsPipPowerDot"></span>
-                            <span id="gsPipPowerText">PIP OFF</span>
-                        </button>
+            <!-- Rarely changed during a service, so folded away -->
+            <details class="gs-settings">
+                <summary>Settings 設定</summary>
+                <div class="gs-setting">
+                    <div class="gs-setting-label">Small picture position <span>小畫面位置</span></div>
+                    <div class="corner-picker" id="gsCornerPicker">
+                        <button class="corner-btn corner-top_left" data-pos="top_left" onclick="gsSetPipPos('top_left')"
+                            aria-label="Top left 左上" title="Top left 左上" aria-pressed="false"><span></span></button>
+                        <button class="corner-btn corner-top_right" data-pos="top_right" onclick="gsSetPipPos('top_right')"
+                            aria-label="Top right 右上" title="Top right 右上" aria-pressed="false"><span></span></button>
+                        <button class="corner-btn corner-bottom_left" data-pos="bottom_left" onclick="gsSetPipPos('bottom_left')"
+                            aria-label="Bottom left 左下" title="Bottom left 左下" aria-pressed="false"><span></span></button>
+                        <button class="corner-btn corner-bottom_right" data-pos="bottom_right" onclick="gsSetPipPos('bottom_right')"
+                            aria-label="Bottom right 右下" title="Bottom right 右下" aria-pressed="false"><span></span></button>
                     </div>
                 </div>
-                <div class="pip-body">
-                    <div class="pip-position-layout">
-                        <!-- Top Left -->
-                        <button class="pip-corner-btn top-left" data-pos="top_left" onclick="gsSetPipPos('top_left')">
-                            ↖ TL
-                        </button>
-
-                        <!-- Top Right -->
-                        <button class="pip-corner-btn top-right" data-pos="top_right"
-                            onclick="gsSetPipPos('top_right')">
-                            TR ↗
-                        </button>
-
-                        <!-- Center Monitor -->
-                        <div class="pip-visual-monitor">
-                            <div class="monitor-screen" id="gsPipScreen">
-
-                                <span class="bg-source-tag" id="gsMonitorBgTag">
-                                    CAM 1
-                                </span>
-
-                                <div class="pip-window" id="gsPipWindow">
-                                    <span id="gsPipWindowTag">CAM 2</span>
-                                </div>
-
-                            </div>
-                        </div>
-
-                        <!-- Bottom Left -->
-                        <button class="pip-corner-btn bottom-left" data-pos="bottom_left"
-                            onclick="gsSetPipPos('bottom_left')">
-                            ↙ BL
-                        </button>
-
-                        <!-- Bottom Right -->
-                        <button class="pip-corner-btn bottom-right" data-pos="bottom_right"
-                            onclick="gsSetPipPos('bottom_right')">
-                            BR ↘
-                        </button>
+                <div class="gs-setting">
+                    <div class="gs-setting-label">Small picture size <span>小畫面大小</span></div>
+                    <div class="size-btn-group">
+                        <button class="size-btn" data-size="small" onclick="gsSetPipSize('small')"
+                            aria-pressed="false">Small 小</button>
+                        <button class="size-btn" data-size="medium" onclick="gsSetPipSize('medium')"
+                            aria-pressed="false">Medium 中</button>
                     </div>
                 </div>
-            </section>
+                <div class="gs-setting">
+                    <div class="gs-setting-label">Switcher address <span>切換器位址</span></div>
+                    <button class="gs-address-btn" onclick="openSettingsModal('gostream')"
+                        title="Change the video switcher's IP address"><span id="gsAddress">–</span> &#9998;</button>
+                </div>
+            </details>
         </div>
     </div>
 
-    <!-- GoStream Live Stream Confirmation Modal -->
-    <div class="modal-overlay" id="gsStreamModal" style="display: none;">
-        <div class="modal-content" style="max-width: 360px; text-align: center;">
-            <div class="modal-header" style="justify-content: center;">
-                <h2 class="modal-title" id="gsStreamModalTitle">Live Streaming</h2>
-            </div>
-            <p id="gsStreamModalMessage"
-                style="margin: 16px 0 20px; color: var(--text-muted); font-size: 13px; line-height: 1.5;">
-                Are you sure you want to change live stream state?
-            </p>
-            <div class="modal-footer" style="justify-content: center; gap: 12px;">
-                <button class="btn" onclick="closeGsStreamModal()">Cancel</button>
-                <button class="btn btn-danger" id="gsBtnConfirmStreamAction"
-                    onclick="confirmGsStreamAction()">Confirm</button>
+    <!-- Yes / no question; filled in by askConfirm() -->
+    <div class="modal-overlay" id="confirmModal">
+        <div class="modal-content confirm-content" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+            <h2 class="modal-title" id="confirmTitle"></h2>
+            <p id="confirmMessage"></p>
+            <div class="modal-footer">
+                <button class="btn" onclick="closeConfirm(false)">Cancel 取消</button>
+                <button class="btn" id="confirmOk" onclick="closeConfirm(true)"></button>
             </div>
         </div>
     </div>
@@ -636,35 +495,18 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content">
             <div class="form-group">
-                <label class="form-label" for="ipInput">IP</label>
-                <input type="text" id="ipInput" class="form-input" placeholder="e.g. 192.168.1.44">
+                <label class="form-label" for="ipInput">IP address 位址</label>
+                <input type="text" id="ipInput" class="form-input" placeholder="IP address">
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="portInput">Port</label>
-                <input type="number" id="portInput" class="form-input" value="10024">
+                <label class="form-label" for="portInput">Port 連接埠</label>
+                <input type="number" id="portInput" class="form-input" placeholder="Port">
             </div>
 
             <div class="modal-footer">
-                <button class="btn" onclick="closeSettingsModal()">Cancel</button>
-                <button class="btn btn-success" onclick="applySettings()">Connect</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Confirm Kill Tasks Modal (Two buttons only: 确定 and 取消; no browser suppress dialog button) -->
-    <div class="modal-overlay" id="confirmKillModal" onclick="if(event.target===this)closeKillModal()">
-        <div class="modal-content" style="max-width: 320px; text-align: center;">
-            <div class="modal-header" style="justify-content: center;">
-                <h2 class="modal-title" style="color: #f87171;">关闭进程</h2>
-            </div>
-            <p style="margin: 16px 0 20px; color: var(--text-muted); font-size: 13px; line-height: 1.5;">
-                确定要关闭 PowerPoint 和 Chrome 诗歌投影窗口吗？
-            </p>
-            <div class="modal-footer" style="justify-content: center; gap: 12px;">
-                <button class="btn" onclick="closeKillModal()">取消</button>
-                <button class="btn btn-action btn-ppt-kill" style="padding: 8px 18px;"
-                    onclick="doKillTasks()">确定关闭</button>
+                <button class="btn" onclick="closeSettingsModal()">Cancel 取消</button>
+                <button class="btn btn-success" onclick="applySettings()">Connect 連線</button>
             </div>
         </div>
     </div>
@@ -672,7 +514,7 @@
     <!-- Toast Notification -->
     <div id="toast" class="toast"></div>
 
-    <script src="/static/js/app.js?v=20261223b"></script>
+    <script src="/static/js/app.js?v=20261224i"></script>
 </body>
 
 </html>

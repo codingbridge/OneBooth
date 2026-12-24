@@ -111,10 +111,10 @@ def login_page(next_path: str, error: str = "") -> str:
 </head>
 <body>
 <form method="post" action="/login">
-  <h1>请输入 PIN / Enter PIN</h1>
+  <h1>請輸入 PIN / Enter PIN</h1>
   <input type="hidden" name="next" value="{html.escape(next_path)}">
   <input name="pin" type="password" inputmode="numeric" autocomplete="current-password" autofocus required>
-  <button type="submit">登录 / Log in</button>
+  <button type="submit">登入 / Log in</button>
   {err_html}
 </form>
 </body>

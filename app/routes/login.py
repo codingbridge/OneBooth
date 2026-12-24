@@ -29,12 +29,12 @@ async def post_login(request: Request):
     wait = auth.lockout_remaining(ip)
     if wait:
         return HTMLResponse(
-            auth.login_page(next_path, f"尝试次数过多，请 {wait} 秒后再试 / Too many attempts, wait {wait}s"),
+            auth.login_page(next_path, f"嘗試次數過多，請 {wait} 秒後再試 / Too many attempts, wait {wait}s"),
             status_code=429,
         )
     if not auth.check_pin(ip, pin):
         logger.warning(f"Failed PIN login from {ip}")
-        return HTMLResponse(auth.login_page(next_path, "PIN 错误 / Wrong PIN"), status_code=401)
+        return HTMLResponse(auth.login_page(next_path, "PIN 錯誤 / Wrong PIN"), status_code=401)
 
     resp = RedirectResponse(next_path, status_code=303)
     resp.set_cookie(

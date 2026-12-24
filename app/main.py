@@ -41,7 +41,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="TCAT Audio & Media Control",
-    description="Unified Web Console for Behringer XR12 Mixer, PowerPoint & Hymnary Presentation",
+    description="Unified Web Console for Behringer XR12 Mixer, Osee GoStream, PowerPoint & Hymnary Presentation",
     version="2.0.0",
     lifespan=lifespan,
 )

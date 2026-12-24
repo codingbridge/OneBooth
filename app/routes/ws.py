@@ -11,11 +11,13 @@ from app.config import save_device_config
 from app.routes.hymn import scroll_hymn, select_hymn
 from app.routes.ppt import run_ppt_action
 from app.services.hymn_service import hymn_service
+from app.services.ppt_service import ppt_service
 from app.state import (
     broadcast_gostream_state,
     broadcast_to_websockets,
     client_queues,
     gostream,
+    set_scene,
     sync_pip_source_to_pgm,
     xr12,
 )
@@ -34,8 +36,6 @@ def _handle_mixer_action(action: str, data: dict) -> bool:
         xr12.set_channel_phantom(int(data["channel"]), bool(data["phantom"]))
     elif action == "set_channel_mute":
         xr12.set_channel_mute(int(data["channel"]), bool(data["mute"]))
-    elif action == "set_channel_name":
-        xr12.set_channel_name(int(data["channel"]), str(data["name"]))
     elif action == "set_main_fader":
         xr12.set_main_fader(float(data["value"]))
     elif action == "set_main_mute":
@@ -58,7 +58,13 @@ async def _handle_gostream_action(action: str, data: dict, reply) -> bool:
     # Actions whose result the operator must see: report "offline" to the caller on failure.
     report_offline = True
 
-    if action == "gostream_set_pgm":
+    if action == "gostream_set_scene":
+        ok = await set_scene(int(data["camera"]), bool(data["pip"]))
+    elif action == "gostream_start_stream":
+        ok = await gostream.start_streaming()
+    elif action == "gostream_stop_stream":
+        ok = await gostream.stop_streaming()
+    elif action == "gostream_set_pgm":
         ok = await gostream.set_pgm(data.get("source", 1))
         if ok:
             await sync_pip_source_to_pgm()
@@ -82,10 +88,6 @@ async def _handle_gostream_action(action: str, data: dict, reply) -> bool:
             await gostream.ftb()
         elif action == "gostream_toggle_stream":
             await gostream.toggle_streaming()
-        elif action == "gostream_start_stream":
-            await gostream.start_streaming()
-        elif action == "gostream_stop_stream":
-            await gostream.stop_streaming()
         elif action == "gostream_set_pip_source":
             await gostream.set_pip_source(data.get("source", 2))
         elif action == "gostream_set_pip_pos":
@@ -104,7 +106,7 @@ async def _handle_gostream_action(action: str, data: dict, reply) -> bool:
     broadcast_gostream_state()
     if report_offline and not ok:
         reply({"type": "gostream_event", "event": "error",
-               "data": {"message": f"GoStream offline ({gostream.ip})"}})
+               "data": {"message": "Video switcher not connected 影像切換器未連線"}})
     return True
 
 
@@ -139,7 +141,11 @@ async def websocket_endpoint(websocket: WebSocket):
 
     # Initial snapshot: mixer, hymn and GoStream state
     reply({"type": "full_state", "data": xr12.get_full_state().model_dump()})
-    reply({"type": "hymn_state", "data": hymn_service.get_state()})
+    reply({"type": "hymn_state", "data": {
+        **hymn_service.get_state(),
+        "history": hymn_service.get_history(),
+        "showing": ppt_service.showing,
+    }})
     reply({"type": "gostream_state", "data": gostream.state.to_dict()})
 
     try:

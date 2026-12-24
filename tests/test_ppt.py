@@ -23,7 +23,7 @@ def test_kill_tasks_not_running_on_localized_windows_is_not_an_error():
             mock.patch("app.services.ppt_service.subprocess.run", side_effect=[not_found, killed]):
         msg, code = ppt_service.kill_tasks()
     assert code == 200
-    assert "PowerPoint 未运行" in msg
+    assert "PowerPoint was not open 未執行" in msg
 
 
 def test_kill_tasks_real_failure_is_reported():

@@ -78,3 +78,31 @@ async def sync_pip_source_to_pgm():
         target_pip = 2 if gostream.state.pgm == 1 else 1
         if gostream.state.pip_source != target_pip:
             await gostream.set_pip_source(target_pip)
+
+
+# One picture change at a time, so two consoles can't interleave their commands.
+_scene_lock = asyncio.Lock()
+
+
+async def set_scene(camera: int, pip: bool) -> bool:
+    """Put a whole picture on air: camera 1 or 2 full screen, with or without the other in a corner.
+
+    Safe to repeat: asking for the picture that is already on air changes nothing.
+    """
+    if camera not in (1, 2):
+        raise ValueError(f"Unknown camera {camera}")
+    async with _scene_lock:
+        # Remove the small picture before the cut, and add it after, so viewers
+        # don't see it flash over the wrong camera.
+        if not pip and not await gostream.set_pip_enable(False):
+            return False
+        if gostream.state.pgm != camera:
+            if not await gostream.set_pvw(camera):
+                return False
+            await asyncio.sleep(0.06)  # let the switcher cue the camera before the cut
+            if not await gostream.cut():
+                return False
+        await sync_pip_source_to_pgm()
+        if pip:
+            return await gostream.set_pip_enable(True)
+        return True

@@ -406,21 +406,6 @@ class XR12Client:
         self._broadcast("channel_update", ch.model_dump())
         return ch
 
-    def set_channel_name(self, channel_id: int, name: str) -> ChannelState:
-        """Set channel label name (max 16 chars)."""
-        if channel_id not in self.channels:
-            raise ValueError(f"Channel {channel_id} out of range (1-{self.num_channels})")
-
-        ch = self.channels[channel_id]
-        clean_name = name.strip()[:16]
-        ch.name = clean_name
-
-        ch_str = f"{channel_id:02d}"
-        self.send_osc(f"/ch/{ch_str}/config/name", clean_name)
-
-        self._broadcast("channel_update", ch.model_dump())
-        return ch
-
     def set_main_fader(self, fader_value: float) -> MainState:
         """Set Main LR fader level (0.0 to 1.0)."""
         f = max(0.0, min(1.0, float(fader_value)))

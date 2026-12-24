@@ -2,6 +2,8 @@
 
 import pytest
 
+from app.services.ppt_service import ppt_service
+
 
 def test_websocket_sync(client):
     with client.websocket_connect("/ws") as ws:
@@ -41,3 +43,12 @@ def test_websocket_sync(client):
         ppt_msg = ws.receive_json()
         assert ppt_msg["type"] == "ppt_status"
         assert ppt_msg["data"]["command"] == "goto_ppt"
+
+
+def test_snapshot_says_what_is_showing(client, monkeypatch):
+    monkeypatch.setattr(ppt_service, "showing", "hymn")
+    with client.websocket_connect("/ws") as ws:
+        ws.receive_json()
+        data = ws.receive_json()["data"]
+        assert data["showing"] == "hymn"
+        assert isinstance(data["history"], list)

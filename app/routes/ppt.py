@@ -36,7 +36,7 @@ async def run_ppt_action(name: str) -> Optional[Tuple[str, int]]:
     msg, code = await asyncio.to_thread(action)
     broadcast_to_websockets({
         "type": "ppt_status",
-        "data": {"command": name, "message": msg, "code": code},
+        "data": {"command": name, "message": msg, "code": code, "showing": ppt_service.showing},
     })
     return msg, code
 

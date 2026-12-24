@@ -64,12 +64,10 @@ async def sync_state():
 
 @router.post("/api/channel/{channel_id}", response_model=ChannelState)
 async def update_channel(channel_id: int, update: ChannelUpdate):
-    """Update channel parameters (fader, db, gain, mute, name)."""
+    """Update channel parameters (fader, db, gain, phantom, mute)."""
     if channel_id < 1 or channel_id > xr12.num_channels:
         raise HTTPException(status_code=400, detail=f"Channel {channel_id} out of range (1-6)")
 
-    if update.name is not None:
-        xr12.set_channel_name(channel_id, update.name)
     if update.gain is not None:
         xr12.set_channel_gain(channel_id, update.gain)
     if update.phantom is not None:

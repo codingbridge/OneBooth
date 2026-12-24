@@ -26,6 +26,10 @@ PPT_KEYS = {
 
 
 class PptService:
+    # What the console last put on the projector: "slides", "hymn" or None (unknown).
+    # Switching windows by hand on the booth PC is not noticed.
+    showing: Optional[str] = None
+
     def is_powerpoint_running(self) -> bool:
         if platform.system() != "Windows":
             return False
@@ -145,13 +149,13 @@ class PptService:
             try:
                 ppt = win32com.client.GetActiveObject("PowerPoint.Application")
             except pythoncom.com_error:
-                return "找不到正在运行的 PowerPoint", 404
+                return "PowerPoint is not open 找不到執行中的 PowerPoint", 404
             if ppt.SlideShowWindows.Count == 0:
-                return "找不到正在运行的 PowerPoint 幻灯片放映", 404
+                return "No slide show is running 找不到執行中的 PowerPoint 投影片放映", 404
             view = ppt.SlideShowWindows(1).View
             getattr(view, PPT_COM_METHODS[action_name])()
             total = ppt.ActivePresentation.Slides.Count
-            return f"第 {view.CurrentShowPosition} / {total} 张", 200
+            return f"Slide {view.CurrentShowPosition} of {total} 第 {view.CurrentShowPosition} / {total} 張", 200
         finally:
             pythoncom.CoUninitialize()
 
@@ -161,23 +165,23 @@ class PptService:
         user32 = self._user32()
         hwnd = user32.FindWindowW("screenClass", None)
         if not hwnd:
-            return "找不到正在运行的 PowerPoint 幻灯片放映", 404
+            return "No slide show is running 找不到執行中的 PowerPoint 投影片放映", 404
         # Never send arrow keys unless the slide show really is in front.
         if not self._force_foreground(hwnd):
-            return "无法切换到 PowerPoint 幻灯片放映窗口，未发送按键", 500
+            return "Could not switch to the slide show 無法切換到 PowerPoint 投影片放映視窗，未傳送按鍵", 500
         time.sleep(0.1)
         pyautogui.press(PPT_KEYS[action_name])
-        return "已切换幻灯片", 200
+        return "Slide changed 已切換投影片", 200
 
     def ppt_navigate(self, action_name: str) -> Tuple[str, int]:
         if platform.system() != "Windows":
-            return "PPT 幻灯片控制目前仅支持 Windows", 400
+            return "Slide control only works on Windows 投影片控制僅支援 Windows", 400
         try:
             return self.ppt_navigate_com(action_name)
         except ImportError:
             return self.ppt_navigate_keys(action_name)
         except Exception as e:
-            return f"控制 PowerPoint 失败：{e}", 500
+            return f"PowerPoint error 控制 PowerPoint 失敗：{e}", 500
 
     def goto_ppt(self) -> Tuple[str, int]:
         sys_plat = platform.system()
@@ -185,8 +189,9 @@ class PptService:
             hwnd = self._user32().FindWindowW("screenClass", None)
             if hwnd:
                 if self._force_foreground(hwnd):
-                    return "已切换到 PowerPoint 幻灯片放映", 200
-                return "无法切换到 PowerPoint 幻灯片放映窗口", 500
+                    self.showing = "slides"
+                    return "Showing slides 已顯示投影片", 200
+                return "Could not switch to the slide show 無法切換到 PowerPoint 投影片放映視窗", 500
 
             found = False
             try:
@@ -197,28 +202,30 @@ class PptService:
                     if "powerpoint" in t or "幻灯片" in t or "slide show" in t:
                         found = True
                         if self._force_foreground(win._hWnd):
-                            return "已切换到 PowerPoint 编辑器", 200
+                            return "PowerPoint is open, but the slide show has not started 已切換到 PowerPoint，但尚未開始放映", 200
             except Exception:
                 pass
             if found:
-                return "无法切换到 PowerPoint 窗口", 500
-            return "找不到正在运行的 PowerPoint 窗口", 404
+                return "Could not switch to PowerPoint 無法切換到 PowerPoint 視窗", 500
+            return "PowerPoint is not open 找不到執行中的 PowerPoint 視窗", 404
 
         elif sys_plat == "Darwin":
             subprocess.Popen(
                 ["osascript", "-e", 'tell application "Microsoft PowerPoint" to activate']
             )
-            return "已切换到 PowerPoint (macOS)", 200
+            self.showing = "slides"
+            return "Showing slides 已顯示投影片", 200
 
-        return "找不到正在运行的 PowerPoint 窗口", 404
+        return "PowerPoint is not open 找不到執行中的 PowerPoint 視窗", 404
 
     def display_hymn(self, port: int = 5050) -> Tuple[str, int]:
         try:
             activated = self.activate_display_window()
             if activated:
-                return "已切换到现有的诗歌显示窗口", 200
+                self.showing = "hymn"
+                return "Showing hymn 已顯示詩歌", 200
             if activated is False:
-                return "无法切换到诗歌显示窗口", 500
+                return "Could not switch to the hymn 無法切換到詩歌顯示視窗", 500
 
             url = f"http://localhost:{port}/hymn/display.html"
             sys_plat = platform.system()
@@ -230,9 +237,10 @@ class PptService:
                 import webbrowser
 
                 webbrowser.open(url)
-            return "已打开新的诗歌显示窗口", 200
+            self.showing = "hymn"
+            return "Showing hymn 已顯示詩歌", 200
         except Exception as e:
-            return f"打开浏览器失败：{e}", 500
+            return f"Could not open Chrome 開啟瀏覽器失敗：{e}", 500
 
     def toggle_ppt_hymn(self, port: int = 5050) -> Tuple[str, int]:
         """Toggle between PowerPoint slide show and Hymn projection window."""
@@ -268,7 +276,7 @@ class PptService:
 
     def kill_tasks(self) -> Tuple[str, int]:
         if platform.system() != "Windows":
-            return "关闭进程功能仅支持 Windows", 400
+            return "This only works on Windows 關閉程式功能僅支援 Windows", 400
 
         processes = [
             ("POWERPNT.EXE", "PowerPoint"),
@@ -289,22 +297,23 @@ class PptService:
                 stdout = (result.stdout or "").strip()
 
                 if result.returncode == 0:
-                    messages.append(f"已关闭 {friendly_name} 进程")
+                    messages.append(f"{friendly_name} closed 已關閉")
                 elif result.returncode == TASKKILL_NOT_FOUND:
-                    messages.append(f"{friendly_name} 未运行")
+                    messages.append(f"{friendly_name} was not open 未執行")
                 else:
                     success = False
-                    messages.append(f"关闭 {friendly_name} 进程失败：{stderr or stdout}")
+                    messages.append(f"Could not close {friendly_name} 關閉失敗：{stderr or stdout}")
             except Exception as e:
                 success = False
-                messages.append(f"关闭 {friendly_name} 进程时发生异常：{e}")
+                messages.append(f"Could not close {friendly_name} 關閉失敗：{e}")
 
+        self.showing = None
         status_code = 200 if success else 500
         return "; ".join(messages), status_code
 
     def download_ppt(self, base_dir: str) -> Tuple[str, int]:
         if self.is_powerpoint_running():
-            return "请关闭 PowerPoint 后再尝试下载。", 409
+            return "Close PowerPoint first, then try again 請關閉 PowerPoint 後再嘗試下載", 409
 
         # Runs in its own process: the first Google sign-in opens a browser and blocks.
         if getattr(sys, "frozen", False):
@@ -314,9 +323,10 @@ class PptService:
 
         try:
             subprocess.Popen(cmd, cwd=base_dir)
-            return "已开始下载并打开 PPT……", 200
+            self.showing = None  # the download closes Chrome, then opens the slides
+            return "Downloading, the slides will open soon 正在下載，稍後會開啟投影片", 200
         except Exception as e:
-            return f"运行下载脚本失败：{e}", 500
+            return f"Download could not start 無法開始下載：{e}", 500
 
 
 # Global instance

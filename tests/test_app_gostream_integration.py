@@ -106,3 +106,44 @@ def test_app_gostream_pip_auto_tracks_opposite_cam():
         assert res.status_code == 200
         assert res.json()["pgm"] == 1
         assert client.get("/api/gostream/status").json()["pip_source"] == 2
+
+
+def _send(client, payload):
+    """Send one WebSocket command and wait until the server has handled it."""
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json(payload)
+        ws.send_json({"action": "ping"})
+        messages = []
+        while not messages or messages[-1]["type"] != "pong":
+            messages.append(ws.receive_json())
+    return messages
+
+
+@pytest.mark.parametrize("start_pgm", [1, 2, 3])
+@pytest.mark.parametrize("start_pip", [True, False])
+@pytest.mark.parametrize("camera", [1, 2])
+@pytest.mark.parametrize("pip", [True, False])
+def test_set_scene_from_any_state(start_pgm, start_pip, camera, pip):
+    with TestClient(app, cookies=AUTH_COOKIES) as client:
+        gostream.state.pgm = start_pgm
+        gostream.state.pvw = 4
+        gostream.state.pip_enabled = start_pip
+        # The second tap must leave the picture as it is.
+        for _ in range(2):
+            _send(client, {"action": "gostream_set_scene", "camera": camera, "pip": pip})
+            assert gostream.state.pgm == camera
+            assert gostream.state.pip_enabled is pip
+            assert gostream.state.pip_source == 3 - camera
+
+
+def test_offline_commands_are_reported(monkeypatch):
+    with TestClient(app, cookies=AUTH_COOKIES) as client:
+        async def not_sent(cmd):
+            return False
+        monkeypatch.setattr(gostream, "send_command", not_sent)
+        for payload in (
+            {"action": "gostream_set_scene", "camera": 1, "pip": False},
+            {"action": "gostream_start_stream"},
+            {"action": "gostream_stop_stream"},
+        ):
+            assert any(m.get("event") == "error" for m in _send(client, payload))

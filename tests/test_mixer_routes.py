@@ -8,7 +8,7 @@ from app.state import xr12
 def test_html_index(client):
     resp = client.get("/")
     assert resp.status_code == 200
-    for text in ("XR12", "CH 01", "MAIN", "GOSTREAM", "PowerPoint &amp; Hymns Presentation"):
+    for text in ("XR12", "Interpreter", "Main volume", "Speaker + small slides", "PowerPoint &amp; Hymns Presentation"):
         assert text in resp.text
 
 
@@ -39,10 +39,12 @@ def test_channel_mute(client):
     assert resp2.json()["mute"] is False
 
 
-def test_channel_name(client):
-    resp = client.post("/api/channel/3", json={"name": "Pastor Mic"})
+def test_channel_update(client):
+    resp = client.post("/api/channel/3", json={"fader": 0.5, "mute": True})
     assert resp.status_code == 200
-    assert resp.json()["name"] == "Pastor Mic"
+    data = resp.json()
+    assert data["fader"] == pytest.approx(0.5, abs=0.005)
+    assert data["mute"] is True
 
 
 def test_channel_gain(client):

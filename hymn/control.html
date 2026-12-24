@@ -402,20 +402,20 @@
 
     <div class="container">
         <section class="ppt-section">
-            <h1>TCAT 中文聚会音响控制</h1>
+            <h1>TCAT 中文聚會音響控制</h1>
             <div class="ppt-actions">
-                <button class="ppt-download" onclick="sendPptAction('download_ppt')">下载并打开 PPT</button>
-                <button class="ppt-hymn" onclick="sendPptAction('display_hymn')">诗歌</button>
+                <button class="ppt-download" onclick="sendPptAction('download_ppt')">下載並開啟 PPT</button>
+                <button class="ppt-hymn" onclick="sendPptAction('display_hymn')">詩歌</button>
                 <button class="ppt-switch" onclick="sendPptAction('goto_ppt')">PPT</button>
-                <button class="ppt-close" onclick="confirmPptClose()">关闭 PPT 和 诗歌</button>
+                <button class="ppt-close" onclick="confirmPptClose()">關閉 PPT 和 詩歌</button>
             </div>
         </section>
 
         <div id="pptNavigation" class="ppt-actions" style="display:none;">
-            <button class="ppt-nav" onclick="sendPptAction('ppt_first')">第一张</button>
-            <button class="ppt-nav" onclick="sendPptAction('ppt_previous')">上一张</button>
-            <button class="ppt-nav" onclick="sendPptAction('ppt_next')">下一张</button>
-            <button class="ppt-nav" onclick="sendPptAction('ppt_last')">最后一张</button>
+            <button class="ppt-nav" onclick="sendPptAction('ppt_first')">第一張</button>
+            <button class="ppt-nav" onclick="sendPptAction('ppt_previous')">上一張</button>
+            <button class="ppt-nav" onclick="sendPptAction('ppt_next')">下一張</button>
+            <button class="ppt-nav" onclick="sendPptAction('ppt_last')">最後一張</button>
         </div>
 
         <div id="controlSection" style="display:none;">
@@ -441,10 +441,10 @@
             </div>
 
             <div class="func-keys">
-                <button onclick="sendScroll('top')" aria-label="顶部" title="顶部">⏫</button>
-                <button data-scroll-direction="up" aria-label="上一页" title="上一页">↑</button>
+                <button onclick="sendScroll('top')" aria-label="頂部" title="頂部">⏫</button>
+                <button data-scroll-direction="up" aria-label="上一頁" title="上一頁">↑</button>
                 <button onclick="sendScroll('bottom')" aria-label="底部" title="底部">⏬</button>
-                <button data-scroll-direction="down" aria-label="下一页" title="下一页">↓</button>
+                <button data-scroll-direction="down" aria-label="下一頁" title="下一頁">↓</button>
             </div>
         </div>
     </div>
@@ -625,7 +625,7 @@
         }
 
         function sendPptAction(action) {
-            showStatus('正在发送指令……');
+            showStatus('正在傳送指令……');
             fetch('/action/' + action, { method: 'POST' })
                 .then(async response => {
                     const message = await response.text();
@@ -640,14 +640,14 @@
                         }
                     }
                 })
-                .catch(error => showStatus('操作失败: ' + error));
+                .catch(error => showStatus('操作失敗: ' + error));
         }
 
         function confirmPptClose() {
             const modal = document.getElementById('confirmCloseModal');
             if (modal) {
                 modal.style.display = 'flex';
-            } else if (confirm('确定要关闭 PowerPoint 和 Chrome 吗？')) {
+            } else if (confirm('確定要關閉 PowerPoint 和 Chrome 嗎？')) {
                 sendPptAction('kill_tasks');
             }
         }
@@ -668,14 +668,14 @@
         }
     </script>
 
-    <!-- Custom Confirmation Modal (Two buttons only: 确定 and 取消; no browser 'suppress dialog' button) -->
+    <!-- Custom Confirmation Modal (Two buttons only: 確定 and 取消; no browser 'suppress dialog' button) -->
     <div id="confirmCloseModal" class="confirm-modal-overlay" style="display:none;" onclick="if(event.target===this)closePptModal()">
         <div class="confirm-modal-box">
-            <h3>关闭进程</h3>
-            <p>确定要关闭 PowerPoint 和 Chrome 吗？</p>
+            <h3>關閉程式</h3>
+            <p>確定要關閉 PowerPoint 和 Chrome 嗎？</p>
             <div class="confirm-modal-actions">
                 <button class="confirm-modal-btn cancel" onclick="closePptModal()">取消</button>
-                <button class="confirm-modal-btn confirm" onclick="doPptClose()">确定</button>
+                <button class="confirm-modal-btn confirm" onclick="doPptClose()">確定</button>
             </div>
         </div>
     </div>

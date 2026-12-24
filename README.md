@@ -51,45 +51,46 @@ XR12_MOCK=true GOSTREAM_MOCK=true python run.py
 
 ## Using the console
 
-The top bar has three tabs: **XR12** (mixer), **GOSTREAM** (video switcher), and the **HYMN: ###** badge, which opens the PPT and hymn controls and shows the hymn currently on screen.
+The top bar has three tabs: **Sound 音響** (XR12 mixer), **Video 影像** (GoStream video switcher), and **Hymn ### 詩歌**, which opens the PPT and hymn controls and shows the hymn currently on screen.
 
 ### XR12 mixer
 
 | Control | What it does |
 | :--- | :--- |
-| **Main LR fader** | Overall volume to the room. Marks at −5, 0 and +5 dB. |
-| **Speaker button** (Main) | Mutes the room. Shows a crossed-out speaker on red while muted. |
-| **Mic button** (each channel) | Mutes that channel. Shows a crossed-out mic on red while muted. |
-| **Channel fader** | Channel level. Drag it, or use the mouse wheel for fine steps. |
-| **GAIN knob** | Preamp gain. Drag up or down. |
-| **48V** | Phantom power for condenser mics. |
-| **Channel name** | Tap to rename. The name is saved on the mixer. |
-| **Status badge** (CONNECTING / connected) | Opens the mixer IP settings. |
-| **Synchronize XR12** | Reloads every value from the mixer. |
+| **Main volume 總音量** | Overall volume to the room. The **Normal 正常** mark is 0 dB; the small lines are −5 and +5 dB. |
+| **ON 開啟 / MUTED 靜音** | Mutes the room or one channel. Red while muted. |
+| **Channel fader** | Channel level. Drag it sideways, or use the mouse wheel for fine steps. Tapping the track does nothing, so the volume can't jump. |
+| **Refresh 更新** | Reloads every value from the mixer. |
+| **Settings 設定** | Microphone sensitivity (preamp gain; drag the knob up or down), 48V phantom power (asks first), and the mixer's IP address. |
 
-On phones, each channel's fader has its own full-width line under the buttons.
+The strips are named for how the mixer is wired: channel 1 is Speaker 講員, 2 is Interpreter 翻譯, 3 and 4 are the left and right of Piano 鋼琴, and 5 and 6 the left and right of Computer 電腦. Piano and Computer each have one fader and one mute button that set both sides to the same level. If the wiring changes, edit the names in `app/templates/index.html` and `STRIPS` in `app/static/js/app.js`.
+
+The controls are greyed out while the mixer is not connected.
 
 ### GoStream switcher
 
 | Control | What it does |
 | :--- | :--- |
-| **CAM 1 / CAM 2** | Cuts the program output to that camera. |
-| **PiP** on/off, position, size | Picture-in-picture overlay. The overlay automatically shows the camera that is *not* on program. |
-| **STREAM** beacon | Starts the live stream. Stopping a live stream asks for confirmation first. The timer shows how long it has been live. |
-| **Status badge** | Opens the switcher IP settings. |
+| **Speaker 講員** | Shows the main camera (input 1) full screen. |
+| **Slides 投影片** | Shows the PPT screen (input 2) full screen. |
+| **Speaker + small slides** | Main camera, with the PPT in a corner. |
+| **Slides + small speaker** | PPT, with the main camera in a corner. |
+| **Start live stream 開始直播** | Starts the live stream. While live it shows the running time and stops the stream. Both ask for confirmation. |
+| **Settings 設定** | Corner and size of the small picture, and the switcher's IP address. |
 
-### PPT and hymns (HYMN badge)
+The picture viewers see now has a red border and **ON AIR 播出中**. Tapping it again changes nothing. The buttons are greyed out while the switcher is not connected.
+
+### PPT and hymns (Hymn tab)
 
 | Control | What it does |
 | :--- | :--- |
-| **下载** (Download) | Downloads this week's slides from Google Drive and opens them as a slide show. See [Google Drive download](#google-drive-ppt-download). |
-| **PPT / 诗歌** | Switches the projector between the PowerPoint slide show and the hymn display. Opens the hymn display if it isn't open yet. |
-| **关闭进程** (Close processes) | Force-closes PowerPoint and Chrome on the booth PC, after a confirmation. |
-| **第一张 / 上一张 / 下一张 / 最后一张** | First / previous / next / last slide. |
+| **Slides 投影片 / Hymn 詩歌** | Puts the PowerPoint slide show or the hymn on the projector. **SHOWING 顯示中** marks the last one chosen here; switching windows by hand on the booth PC is not noticed. |
+| **Previous 上一張 / Next 下一張 / First 第一張 / Last 最後一張** | Changes the slide. |
 | **Hymn number + keypad** | Sends a hymn to the projector. Numbers without a lyrics file are refused, with a message. |
-| **901 聚会 · 902 读经 · 903 擘饼 · 905 信息** | Preset hymn numbers. |
-| **⏫ ↑ ↓ ⏬** | Scrolls the lyrics. Hold ↑ or ↓ to scroll continuously. |
-| **History** | Recently used hymn numbers. Tap one to send it again. |
+| **901 聚會 · 902 讀經 · 903 擘餅 · 905 信息** | Preset hymn numbers. |
+| **Up 上頁 / Down 下頁 / Top 頂部 / Bottom 底部** | Scrolls the lyrics. Hold Up or Down to scroll continuously. |
+| **Recent 最近** | Recently used hymn numbers. Tap one to send it again. |
+| **Before and after the service 聚會前後** | **Download slides 下載投影片** gets this week's slides from Google Drive and opens them (see [Google Drive download](#google-drive-ppt-download)). **Close programs 關閉程式** force-closes PowerPoint and Chrome on the booth PC. Both ask first. |
 
 ---
 
@@ -126,11 +127,11 @@ The XR12 has three network modes, set with the switch on its front panel:
 | **Ethernet** | From your router (DHCP) | Plug the mixer into the router. Look up its IP in the router or in X-Air Edit. |
 | **Wi-Fi client** | From your Wi-Fi (DHCP) | The mixer joins the venue Wi-Fi. Look up its IP the same way. |
 
-Enter the IP by tapping the mixer's status badge in the console. It is saved to `config.json`. The default is `192.168.1.44`, port `10024`.
+Enter the IP on the **Sound** tab, under **Settings 設定**. It is saved to `config.json`. The default is `192.168.1.44`, port `10024`.
 
 ### Video switcher (Osee GoStream)
 
-Enter the switcher's IP the same way, by tapping the status badge on the GOSTREAM tab. The default is `192.168.1.72`, port `19010`.
+Enter the switcher's IP on the **Video** tab, under **Settings 設定**. Connect the main camera to input 1 and the PPT screen to input 2. The default is `192.168.1.72`, port `19010`.
 
 ### Lyrics files
 
@@ -138,7 +139,7 @@ The projector shows `hymn<number>.html` files from the lyrics folder, for exampl
 
 ### Google Drive PPT download
 
-**下载** (Download) runs a separate program that:
+**Download slides 下載投影片** runs a separate program that:
 
 1. closes Chrome (this includes the hymn display);
 2. downloads `hymn902.html` and `hymn905.html` from the Drive folder and copies them into the lyrics folder;
@@ -150,7 +151,7 @@ It refuses to start while PowerPoint is open, so close the old slides first.
 **One-time setup:**
 
 1. Put `credentials.json` (a Google OAuth client for a desktop app, with Drive read-only access) in the OneBooth folder.
-2. Press **下载** once **at the booth PC**. A browser opens for the Google sign-in. Afterwards the sign-in is saved as `token_chn.pickle` in the same folder, and later downloads don't ask again.
+2. Press **Download slides 下載投影片** once **at the booth PC**. A browser opens for the Google sign-in. Afterwards the sign-in is saved as `token_chn.pickle` in the same folder, and later downloads don't ask again.
 
 Keep `credentials.json` and `token_*.pickle` private. They are in `.gitignore`.
 
@@ -214,12 +215,12 @@ OneBooth is meant for the church's local network, and the PIN keeps it under the
 | Problem | What to check |
 | :--- | :--- |
 | Mixer badge stays **CONNECTING** | The mixer's IP (tap the badge), and that the booth PC is on the same network as the mixer. |
-| "GoStream offline" message | The switcher's IP on the GOSTREAM tab. |
+| "Video switcher not connected" message | That the switcher is on, and its IP on the Video tab under Settings. |
 | Every button asks for the PIN again | The PIN was changed. Log in with the new one from `config.json` or the server log. |
-| **下载** says to close PowerPoint | Close PowerPoint, or press **关闭进程**, then try again. |
-| **下载** opens a Google sign-in page | Expected the first time, or if the saved sign-in expired. Sign in at the booth PC. |
+| **Download slides** says to close PowerPoint | Close PowerPoint, or press **Close programs 關閉程式**, then try again. |
+| **Download slides** opens a Google sign-in page | Expected the first time, or if the saved sign-in expired. Sign in at the booth PC. |
 | A hymn number is refused | There is no `hymn<number>.html` in the lyrics folder. |
-| **PPT / 诗歌** doesn't find the hymn display | It looks for a Chrome window titled "Hymn Projector Display" (`hymn/display.html`). Keep that title if you edit the page. |
+| **Hymn 詩歌** doesn't find the hymn display | It looks for a Chrome window titled "Hymn Projector Display" (`hymn/display.html`). Keep that title if you edit the page. |
 
 ---
 
