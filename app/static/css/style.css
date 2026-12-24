@@ -773,13 +773,6 @@ body {
   height: 40px;
 }
 
-@media (max-width: 480px) {
-  .rows-layout .mute-btn {
-    width: 50px;
-    font-size: 10px;
-  }
-}
-
 .rows-layout .fader-area {
   flex: 1;
   height: 40px;
@@ -909,6 +902,41 @@ body {
   height: 100%;
   background: #ffffff;
   box-shadow: 0 0 2px rgba(255, 255, 255, 0.8);
+}
+
+/* Phones: a channel row is too narrow for the controls and a usable fader,
+   so the fader gets its own full-width line under name / 48V / gain / mute.
+   Kept after the rows-layout rules above so it overrides them. */
+@media (max-width: 480px) {
+  /* Less padding around the mixer so the top line fits on 320px phones */
+  #tabViewMixer {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  #tabViewMixer .media-container {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .rows-layout .channel-strip {
+    height: auto;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .rows-layout .mute-section {
+    margin-left: auto;
+  }
+
+  .rows-layout .mute-btn {
+    width: 50px;
+  }
+
+  .rows-layout .fader-area {
+    flex: 1 0 100%;
+  }
 }
 
 /* Settings Modal */
