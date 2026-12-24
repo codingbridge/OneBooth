@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hymn Title Display</title>
+    <style>
+        body {
+            font-family: "Microsoft JhengHei", "Noto Sans TC", "Segoe UI", sans-serif;
+            background: #0f172a;
+            margin: 0;
+            padding: 0;
+            color: #fff;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            overflow: hidden;
+        }
+
+        #hymn-num {
+            font-size: 11.5vw;
+            color: yellow;
+            font-weight: 900;
+            margin-bottom: 15px;
+            text-shadow: 0 0 20px rgba(255, 255, 0, 0.3);
+        }
+
+        #hymn-title {
+            font-size: 6vw;
+            font-weight: 700;
+            max-width: 90vw;
+            line-height: 1.2;
+            word-break: break-all;
+        }
+
+        .chinese-title {
+            display: block;
+            margin-top: 10px;
+        }
+
+        .fade {
+            transition: opacity 0.8s ease-in-out;
+            opacity: 1;
+        }
+        .fade-out { opacity: 0; }
+    </style>
+</head>
+<body>
+
+    <div id="container" class="fade">
+        <div id="hymn-num">--</div>
+        <div id="hymn-title">Loading...</div>
+    </div>
+
+    <script>
+        const container = document.getElementById('container');
+        const numDiv = document.getElementById('hymn-num');
+        const titleDiv = document.getElementById('hymn-title');
+        let lastDisplayNum = null;
+
+        async function fetchDisplayNum() {
+            try {
+                let res = await fetch('displaynum.txt?' + Date.now());
+                let text = (await res.text()).trim();
+                if (!text) return;
+                let displayNum = text.replace(/^0+/, '');
+                if (displayNum === lastDisplayNum) return;
+                lastDisplayNum = displayNum;
+
+                loadTitle(displayNum);
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadTitle(displayNum) {
+            try {
+                container.classList.add('fade-out');
+
+                let filePath = '/lyrics/hymn' + displayNum + '.html';
+                let res = await fetch(filePath);
+                let numDisplay = displayNum.toUpperCase();
+                let titleHtml = '';
+
+                if (res.ok) {
+                    let html = await res.text();
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    let fullTitle = doc.querySelector('title')?.innerText || '';
+                    let numPart = fullTitle.match(/^\d+[\s.]*/)?.[0] || '';
+                    let chinesePart = (fullTitle.match(/[\u4e00-\u9fa5]+/g) || []).join('');
+                    titleHtml = (numPart + " " + chinesePart).trim();
+                } else {
+                    titleHtml = 'Hymn Not Found';
+                }
+
+                setTimeout(() => {
+                    numDiv.innerText = numDisplay;
+                    titleDiv.innerHTML = titleHtml;
+                    container.classList.remove('fade-out');
+                }, 800);
+
+            } catch (e) { 
+                console.error(e);
+            }
+        }
+
+        setInterval(fetchDisplayNum, 500);
+        fetchDisplayNum();
+    </script>
+
+</body>
+</html>

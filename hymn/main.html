@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hymnary</title>
+  <style>
+    body, html {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+
+    .container {
+      display: flex;
+      height: 100%;
+      width: 100%;
+    }
+
+    iframe {
+      border: none;
+      height: 100%;
+    }
+
+    .left {
+      flex: 2;
+    }
+
+    .right {
+      flex: 1;
+    }
+
+    /* Hide right pane on small screens or portrait mode */
+    @media (max-width: 768px), (orientation: portrait) {
+      .container {
+        flex-direction: column;
+      }
+      .left {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="left" style="position: relative; height: 100%;">
+      <iframe src="book.html" style="width: 100%; height: 100%; display: block;" id="bookFrame"></iframe>
+      <iframe src="display.html" style="width: 100%; height: 100%; display: none;" id="displayFrame"></iframe>
+      
+      <button onclick="switchFrame('back')" style="position: absolute; top: 10px; left: 10px; cursor: pointer; padding: 6px 16px; border-radius: 16px; border: none; font-weight: bold; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.2); z-index: 10;">book.html</button>
+      <button onclick="switchFrame('forward')" style="position: absolute; top: 10px; right: 10px; cursor: pointer; padding: 6px 16px; border-radius: 16px; border: none; font-weight: bold; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.2); z-index: 10;">display.html</button>
+    </div>
+    <iframe src="control.html" class="right" id="controlFrame"></iframe>    
+  </div>
+
+  <script>
+    function switchFrame(direction) {
+      const book = document.getElementById('bookFrame');
+      const display = document.getElementById('displayFrame');
+      if (direction === 'back') {
+        book.style.display = 'block';
+        display.style.display = 'none';
+      } else if (direction === 'forward') {
+        book.style.display = 'none';
+        display.style.display = 'block';
+      }
+    }
+  </script>
+</body>
+</html>

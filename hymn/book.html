@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Display Lyrics</title>
+    <style>
+        body {
+            font-family: "Noto Sans TC", sans-serif;
+            background: #0f172a;
+            margin: 15px;
+            padding: 0;
+            color: #fff;
+            font-size: 25px;
+            line-height: 1.1;
+        }
+
+        #bg-text {
+            position: fixed;
+            bottom: 10px;
+            right: 10px;
+            z-index: 999;
+            background: transparent;
+            color: yellow;
+            padding: 5px 10px;
+            font-size: 30px;
+        }
+
+        .cnt,
+        .cntchord {
+            margin: 10px;
+            /* display: block; */
+            /* line-height: 1.15;  
+    font-size: 80px;    
+    text-align: center; */
+        }
+
+        .verseorder {
+            font-size: 20px;
+        }
+
+        .en,
+        .enchord,
+        .verseSelector {
+            display: none !important;
+        }
+
+        /* Consistent font sizing for all lyrics */
+        #lyrics, 
+        #lyrics div, 
+        #lyrics span, 
+        #lyrics pre, 
+        #lyrics p {
+            font-size: 25px !important;
+            line-height: normal;
+        }
+
+        #lyrics pre {
+            white-space: pre-wrap;
+            font-family: inherit;
+        }
+
+        #hymn-title {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            background: #0f172a;
+            color: #aaa;
+            font-size: 16px;
+            padding: 8px 15px;
+            z-index: 1000;
+            border-bottom: 1px solid #333;
+            text-align: center;
+        }
+        #lyrics { margin-top: 50px; }
+    </style>
+</head>
+
+<body>
+    <div id="hymn-title">No Hymn Selected</div>
+    <div id="lyrics" style="margin-top: 50px;" class="fade-in">Loading...</div>
+
+    <script>
+        const lyricsDiv = document.getElementById('lyrics');
+        const hymnTitle = document.getElementById('hymn-title');
+        let lastDisplayNum = null;
+
+        async function fetchDisplayNum() {
+            try {
+                let res = await fetch('displaynum.txt?' + Date.now());
+                let text = (await res.text()).trim();
+                if (!text) return;
+                let displayNum = text.replace(/^0+/, '');
+                if (displayNum === lastDisplayNum) return;
+                lastDisplayNum = displayNum;
+
+                let filePath = '/lyrics/hymn' + displayNum + '.html';
+                loadLyrics(filePath);
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadLyrics(filePath) {
+            try {
+                let res = await fetch(filePath);
+                let html;
+                let title = '';
+                if (res.ok) {
+                    html = await res.text();
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    let fullTitle = doc.querySelector('title')?.innerText || '';
+                    let numPart = fullTitle.match(/^\d+[\s.]*/)?.[0] || '';
+                    let chinesePart = (fullTitle.match(/[\u4e00-\u9fa5]+/g) || []).join('');
+                    title = (numPart + chinesePart).trim();
+                } else {
+                    html = `<p>File not found: ${filePath}</p>`;
+                    title = 'Not found';
+                }
+                hymnTitle.innerText = title;
+                lyricsDiv.innerHTML = html;
+                window.scrollTo(0, 0);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        setInterval(fetchDisplayNum, 500);
+        fetchDisplayNum();
+
+    </script>
+</body>
+
+</html>

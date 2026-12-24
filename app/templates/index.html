@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#121418">
+    <title>TCAT Audio &amp; Media Control</title>
+    <link rel="stylesheet" href="/static/css/style.css?v=20261219d">
+</head>
+
+<body>
+
+    <!-- Minimal Top Bar with Tab Switcher -->
+    <header class="top-bar">
+        <div class="brand-section">
+            <button id="navTabMixer" class="logo-badge active" onclick="switchMainTab('mixer')"
+                title="XR12 Audio Mixer">XR12</button>
+            <button id="navTabSwitcher" class="logo-badge" onclick="switchMainTab('switcher')"
+                title="Osee GoStream Video Switcher">GOSTREAM</button>
+            <button id="layoutToggleBtn" class="btn" onclick="toggleLayoutMode()" title="Toggle Rows / Columns View"
+                style="display: none;">
+                &#9638; <span id="layoutToggleText">ROWS</span>
+            </button>
+        </div>
+        <div>
+            <span>TCAT</span>
+        </div>
+        <div class="header-actions">
+            <button id="liveHymnBadge" class="live-hymn-badge" onclick="switchMainTab('media')"
+                title="PowerPoint &amp; Hymns Presentation">HYMN: 901</button>
+        </div>
+    </header>
+
+    <!-- TAB 1: MIXER CONSOLE -->
+    <div id="tabViewMixer" class="tab-view active">
+        <div class="media-container">
+            <div class="sub-bar">
+                <div class="brand-section">
+                    <div class="status-badge" onclick="openSettingsModal('192.168.1.44', 10024)"
+                        title="Mixer IP settings">
+                        <span id="statusDot" class="status-dot"></span>
+                        <span id="statusLabel">CONNECTING</span>
+                    </div>
+                    <button class="btn btn-icon" onclick="triggerSync()" title="Refresh values from physical XR12">
+                        &#128259; Synchronize XR12
+                    </button>
+                </div>
+            </div>
+            <!-- MAIN VOLUME CONTROL ON THE TOP WITH +5, 0, -5 MARKS -->
+            <section class="main-volume-top" id="mainVolumeSection">
+                <div class="main-top-label">
+                    <span class="main-badge">MAIN</span>
+                    <span class="main-sub">LR</span>
+                </div>
+                <button id="mute-btn-main" class="mute-btn master-mute-btn" onclick="toggleMainMute()"
+                    title="Mute / Unmute Main LR">
+                    MUTE
+                </button>
+                <div class="fader-track-container horizontal-track" id="fader-container-main">
+                    <div class="fader-ticks-h">
+                        <div class="fader-tick-h tick-h-m5"><span class="tick-dash-h"></span><span
+                                class="tick-num-h">-5</span></div>
+                        <div class="fader-tick-h tick-h-zero"><span class="tick-dash-h"></span><span
+                                class="tick-num-h">0</span></div>
+                        <div class="fader-tick-h tick-h-p5"><span class="tick-dash-h"></span><span
+                                class="tick-num-h">+5</span></div>
+                    </div>
+                    <div class="fader-slot horizontal-slot">
+                        <div class="fader-level-fill horizontal-fill master-fill" id="fader-fill-main"></div>
+                    </div>
+                    <div class="fader-cap master-cap horizontal-cap" id="fader-cap-main">
+                        <div class="fader-cap-line horizontal-cap-line"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CHANNELS 1 THROUGH 6 (WITH GAIN KNOB & SMALLER FADER CAPS) -->
+            <main class="mixer-surface rows-layout" id="mixerSurface">
+                <!-- Channel 1 -->
+                <div class="channel-strip" id="strip-1">
+                    <div class="strip-header">
+                        <div class="channel-tag">CH 01</div>
+                        <div class="channel-name-wrap" onclick="promptRename(1)" title="Tap to rename channel">
+                            <span id="name-label-1" class="channel-name">Mic 1</span>
+                        </div>
+                    </div>
+                    <div class="phantom-section">
+                        <button id="phantom-btn-1" class="phantom-btn" onclick="togglePhantom(1)"
+                            title="Toggle +48V Phantom Power (Channel 1)">
+                            48V
+                        </button>
+                    </div>
+                    <div class="gain-section">
+                        <div class="gain-knob-container" id="gain-container-1" title="Drag up/down to adjust Gain">
+                            <div class="knob-dial" id="knob-dial-1">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <div class="gain-label">
+                                <span class="gain-title">GAIN</span>
+                                <span id="gain-val-1" class="gain-db-readout">+24</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mute-section">
+                        <button id="mute-btn-1" class="mute-btn" onclick="toggleMute(1)"
+                            title="Mute / Unmute Channel 1">
+                            MUTE
+                        </button>
+                    </div>
+                    <div class="fader-area">
+                        <div class="fader-track-container" id="fader-container-1">
+                            <div class="fader-ticks">
+                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
+                                        class="tick-dash"></span></div>
+                            </div>
+                            <div class="fader-slot">
+                                <div class="fader-level-fill" id="fader-fill-1"></div>
+                            </div>
+                            <div class="fader-cap" id="fader-cap-1">
+                                <div class="fader-cap-line"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Channel 2 -->
+                <div class="channel-strip" id="strip-2">
+                    <div class="strip-header">
+                        <div class="channel-tag">CH 02</div>
+                        <div class="channel-name-wrap" onclick="promptRename(2)" title="Tap to rename channel">
+                            <span id="name-label-2" class="channel-name">Mic 2</span>
+                        </div>
+                    </div>
+                    <div class="phantom-section">
+                        <button id="phantom-btn-2" class="phantom-btn" onclick="togglePhantom(2)"
+                            title="Toggle +48V Phantom Power (Channel 2)">
+                            48V
+                        </button>
+                    </div>
+                    <div class="gain-section">
+                        <div class="gain-knob-container" id="gain-container-2" title="Drag up/down to adjust Gain">
+                            <div class="knob-dial" id="knob-dial-2">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <div class="gain-label">
+                                <span class="gain-title">GAIN</span>
+                                <span id="gain-val-2" class="gain-db-readout">+24</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mute-section">
+                        <button id="mute-btn-2" class="mute-btn" onclick="toggleMute(2)"
+                            title="Mute / Unmute Channel 2">
+                            MUTE
+                        </button>
+                    </div>
+                    <div class="fader-area">
+                        <div class="fader-track-container" id="fader-container-2">
+                            <div class="fader-ticks">
+                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
+                                        class="tick-dash"></span></div>
+                            </div>
+                            <div class="fader-slot">
+                                <div class="fader-level-fill" id="fader-fill-2"></div>
+                            </div>
+                            <div class="fader-cap" id="fader-cap-2">
+                                <div class="fader-cap-line"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Channel 3 -->
+                <div class="channel-strip" id="strip-3">
+                    <div class="strip-header">
+                        <div class="channel-tag">CH 03</div>
+                        <div class="channel-name-wrap" onclick="promptRename(3)" title="Tap to rename channel">
+                            <span id="name-label-3" class="channel-name">Mic 3</span>
+                        </div>
+                    </div>
+                    <div class="phantom-section">
+                        <button id="phantom-btn-3" class="phantom-btn" onclick="togglePhantom(3)"
+                            title="Toggle +48V Phantom Power (Channel 3)">
+                            48V
+                        </button>
+                    </div>
+                    <div class="gain-section">
+                        <div class="gain-knob-container" id="gain-container-3" title="Drag up/down to adjust Gain">
+                            <div class="knob-dial" id="knob-dial-3">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <div class="gain-label">
+                                <span class="gain-title">GAIN</span>
+                                <span id="gain-val-3" class="gain-db-readout">+24</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mute-section">
+                        <button id="mute-btn-3" class="mute-btn" onclick="toggleMute(3)"
+                            title="Mute / Unmute Channel 3">
+                            MUTE
+                        </button>
+                    </div>
+                    <div class="fader-area">
+                        <div class="fader-track-container" id="fader-container-3">
+                            <div class="fader-ticks">
+                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
+                                        class="tick-dash"></span></div>
+                            </div>
+                            <div class="fader-slot">
+                                <div class="fader-level-fill" id="fader-fill-3"></div>
+                            </div>
+                            <div class="fader-cap" id="fader-cap-3">
+                                <div class="fader-cap-line"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Channel 4 -->
+                <div class="channel-strip" id="strip-4">
+                    <div class="strip-header">
+                        <div class="channel-tag">CH 04</div>
+                        <div class="channel-name-wrap" onclick="promptRename(4)" title="Tap to rename channel">
+                            <span id="name-label-4" class="channel-name">Mic 4</span>
+                        </div>
+                    </div>
+                    <div class="phantom-section">
+                        <button id="phantom-btn-4" class="phantom-btn" onclick="togglePhantom(4)"
+                            title="Toggle +48V Phantom Power (Channel 4)">
+                            48V
+                        </button>
+                    </div>
+                    <div class="gain-section">
+                        <div class="gain-knob-container" id="gain-container-4" title="Drag up/down to adjust Gain">
+                            <div class="knob-dial" id="knob-dial-4">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <div class="gain-label">
+                                <span class="gain-title">GAIN</span>
+                                <span id="gain-val-4" class="gain-db-readout">+24</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mute-section">
+                        <button id="mute-btn-4" class="mute-btn" onclick="toggleMute(4)"
+                            title="Mute / Unmute Channel 4">
+                            MUTE
+                        </button>
+                    </div>
+                    <div class="fader-area">
+                        <div class="fader-track-container" id="fader-container-4">
+                            <div class="fader-ticks">
+                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
+                                        class="tick-dash"></span></div>
+                            </div>
+                            <div class="fader-slot">
+                                <div class="fader-level-fill" id="fader-fill-4"></div>
+                            </div>
+                            <div class="fader-cap" id="fader-cap-4">
+                                <div class="fader-cap-line"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Channel 5 -->
+                <div class="channel-strip" id="strip-5">
+                    <div class="strip-header">
+                        <div class="channel-tag">CH 05</div>
+                        <div class="channel-name-wrap" onclick="promptRename(5)" title="Tap to rename channel">
+                            <span id="name-label-5" class="channel-name">Mic 5</span>
+                        </div>
+                    </div>
+                    <div class="phantom-section">
+                        <button id="phantom-btn-5" class="phantom-btn" onclick="togglePhantom(5)"
+                            title="Toggle +48V Phantom Power (Channel 5)">
+                            48V
+                        </button>
+                    </div>
+                    <div class="gain-section">
+                        <div class="gain-knob-container" id="gain-container-5" title="Drag up/down to adjust Gain">
+                            <div class="knob-dial" id="knob-dial-5">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <div class="gain-label">
+                                <span class="gain-title">GAIN</span>
+                                <span id="gain-val-5" class="gain-db-readout">+24</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mute-section">
+                        <button id="mute-btn-5" class="mute-btn" onclick="toggleMute(5)"
+                            title="Mute / Unmute Channel 5">
+                            MUTE
+                        </button>
+                    </div>
+                    <div class="fader-area">
+                        <div class="fader-track-container" id="fader-container-5">
+                            <div class="fader-ticks">
+                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
+                                        class="tick-dash"></span></div>
+                            </div>
+                            <div class="fader-slot">
+                                <div class="fader-level-fill" id="fader-fill-5"></div>
+                            </div>
+                            <div class="fader-cap" id="fader-cap-5">
+                                <div class="fader-cap-line"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Channel 6 -->
+                <div class="channel-strip" id="strip-6">
+                    <div class="strip-header">
+                        <div class="channel-tag">CH 06</div>
+                        <div class="channel-name-wrap" onclick="promptRename(6)" title="Tap to rename channel">
+                            <span id="name-label-6" class="channel-name">Mic 6</span>
+                        </div>
+                    </div>
+                    <div class="phantom-section">
+                        <button id="phantom-btn-6" class="phantom-btn" onclick="togglePhantom(6)"
+                            title="Toggle +48V Phantom Power (Channel 6)">
+                            48V
+                        </button>
+                    </div>
+                    <div class="gain-section">
+                        <div class="gain-knob-container" id="gain-container-6" title="Drag up/down to adjust Gain">
+                            <div class="knob-dial" id="knob-dial-6">
+                                <div class="knob-pointer"></div>
+                            </div>
+                            <div class="gain-label">
+                                <span class="gain-title">GAIN</span>
+                                <span id="gain-val-6" class="gain-db-readout">+24</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mute-section">
+                        <button id="mute-btn-6" class="mute-btn" onclick="toggleMute(6)"
+                            title="Mute / Unmute Channel 6">
+                            MUTE
+                        </button>
+                    </div>
+                    <div class="fader-area">
+                        <div class="fader-track-container" id="fader-container-6">
+                            <div class="fader-ticks">
+                                <div class="fader-tick tick-p5"><span class="tick-num">+5</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-zero"><span class="tick-num">0</span><span
+                                        class="tick-dash"></span></div>
+                                <div class="fader-tick tick-m5"><span class="tick-num">-5</span><span
+                                        class="tick-dash"></span></div>
+                            </div>
+                            <div class="fader-slot">
+                                <div class="fader-level-fill" id="fader-fill-6"></div>
+                            </div>
+                            <div class="fader-cap" id="fader-cap-6">
+                                <div class="fader-cap-line"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- TAB 2: PPT & HYMNS MEDIA VIEW (Option A) -->
+    <div id="tabViewMedia" class="tab-view" style="display: none;">
+        <div class="media-container">
+            <!-- PowerPoint Section -->
+            <section class="media-card ppt-card">
+                <div class="ppt-actions-grid">
+                    <button id="btnPptDownload" class="btn btn-action btn-ppt-dl"
+                        onclick="sendPptAction('download_ppt')" title="从 Google Drive 下载并打开最新 PPT">
+                        <span class="action-text">下载</span>
+                    </button>
+                    <button id="btnPptToggle" class="btn btn-action btn-ppt-switch"
+                        onclick="sendPptAction('toggle_ppt_hymn')" title="在 PowerPoint 放映和诗歌投影窗口之间切换">
+                        <span class="action-text">PPT / 诗歌</span>
+                    </button>
+                    <button class="btn btn-action btn-ppt-kill" onclick="confirmKillTasks()"
+                        title="强制关闭 PowerPoint 和 Chrome 投影进程">
+                        <span class="action-text">关闭进程</span>
+                    </button>
+                </div>
+
+                <!-- Slide Navigation Buttons -->
+                <div class="ppt-nav-grid">
+                    <button class="btn btn-nav" onclick="sendPptAction('ppt_first')" title="第一张幻灯片">第一张</button>
+                    <button class="btn btn-nav btn-nav-step" onclick="sendPptAction('ppt_previous')"
+                        title="上一张幻灯片">上一张</button>
+                    <button class="btn btn-nav btn-nav-step" onclick="sendPptAction('ppt_next')"
+                        title="下一张幻灯片">下一张</button>
+                    <button class="btn btn-nav" onclick="sendPptAction('ppt_last')" title="最后一张幻灯片">最后一张</button>
+                </div>
+            </section>
+
+            <!-- Hymnary Remote Section -->
+            <section class="media-card hymn-card">
+                <!-- Input Display & Send -->
+                <div class="hymn-input-row">
+                    <input type="text" id="hymnInput" class="hymn-input-box" placeholder="输入诗歌号 (如 902)"
+                        inputmode="numeric" maxlength="5">
+                    <button id="hymnSendBtn" class="btn btn-success hymn-send-btn" onclick="sendHymnFromInput()"
+                        disabled>
+                        SEND
+                    </button>
+                </div>
+
+                <!-- Keypad with Presets Column -->
+                <div class="hymn-keypad-wrapper">
+                    <div class="hymn-presets">
+                        <button class="preset-btn" onclick="sendPresetHymn('901')"><span
+                                class="preset-num">901</span><span class="preset-label">聚会</span></button>
+                        <button class="preset-btn" onclick="sendPresetHymn('902')"><span
+                                class="preset-num">902</span><span class="preset-label">读经</span></button>
+                        <button class="preset-btn" onclick="sendPresetHymn('903')"><span
+                                class="preset-num">903</span><span class="preset-label">擘饼</span></button>
+                        <button class="preset-btn" onclick="sendPresetHymn('905')"><span
+                                class="preset-num">905</span><span class="preset-label">信息</span></button>
+                    </div>
+                    <div class="hymn-keypad" id="hymnKeypadGrid">
+                        <button class="key-btn">1</button>
+                        <button class="key-btn">2</button>
+                        <button class="key-btn">3</button>
+                        <button class="key-btn">4</button>
+                        <button class="key-btn">5</button>
+                        <button class="key-btn">6</button>
+                        <button class="key-btn">7</button>
+                        <button class="key-btn">8</button>
+                        <button class="key-btn">9</button>
+                        <button class="key-btn key-special">B</button>
+                        <button class="key-btn">0</button>
+                        <button class="key-btn key-special key-del">Del</button>
+                    </div>
+                </div>
+
+                <!-- Scroll Actions -->
+                <div class="hymn-scroll-row">
+                    <button class="btn btn-scroll" onclick="sendScrollCommand('top')" title="回到歌词顶部">⏫ 顶部</button>
+                    <button class="btn btn-scroll" data-scroll-direction="up" title="向上翻歌词">↑ 上页</button>
+                    <button class="btn btn-scroll" onclick="sendScrollCommand('bottom')" title="跳到歌词底部">⏬ 底部</button>
+                    <button class="btn btn-scroll" data-scroll-direction="down" title="向下翻歌词">↓ 下页</button>
+                </div>
+
+                <!-- Recent Hymn History -->
+                <div class="hymn-history-wrap">
+                    <div class="history-label">最近选择:</div>
+                    <div id="hymnHistoryList" class="history-tags"></div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- TAB 3: OSEE GOSTREAM VIDEO SWITCHER -->
+    <div id="tabViewSwitcher" class="tab-view" style="display: none;">
+        <div class="media-container">
+            <!-- GoStream Sub-bar -->
+            <div class="sub-bar">
+                <div class="brand-section">
+                    <div class="status-badge" onclick="openSettingsModal('192.168.1.72', 19010)"
+                        title="GoStream Switcher IP Settings">
+                        <span id="gsConnDot" class="status-dot"></span>
+                        <span id="gsConnLabel">CONNECTING</span>
+                    </div>
+                    <button class="stream-beacon offline" id="gsStreamBeacon" onclick="openGsStreamModal()"
+                        title="Live Streaming Status &amp; Controls">
+                        <span class="beacon-dot"></span>
+                        <span class="beacon-label" id="gsBeaconStatus">STREAM: OFFLINE</span>
+                        <span class="beacon-timer" id="gsBeaconTimer">00:00:00</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Video Switching Bus Card -->
+            <section class="card gs-card gs-bus-section">
+                <!-- Program (PGM) Bus -->
+                <div class="bus-row pgm-row">
+                    <div class="button-bank" id="gsPgmBank">
+                        <button class="bus-btn pgm-btn" data-src="1" onclick="gsToggleCam(1)">
+                            <span class="btn-num">1</span>
+                            <span class="btn-title">CAM 1 - Main Camera</span>
+                            <span class="btn-mode-tag" id="gsCamMode1">PGM</span>
+                        </button>
+                        <button class="bus-btn pgm-btn" data-src="2" onclick="gsToggleCam(2)">
+                            <span class="btn-num">2</span>
+                            <span class="btn-title">CAM 2 - PPT Screen</span>
+                            <span class="btn-mode-tag" id="gsCamMode2">PVW</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Picture-in-Picture (PiP) Card -->
+            <section class="card pip-card">
+                <div class="section-header">
+                    <h2>PICTURE-IN-PICTURE (PIP)</h2>
+                    <div class="pip-toggle-wrap">
+                        <div class="size-btn-group" role="radiogroup" aria-label="Overlay Scale">
+                            <button class="pip-power-btn size-btn" data-size="small" role="radio" aria-checked="true"
+                                onclick="gsSetPipSize('small')">
+                                <span class="power-dot"></span>
+                                <span>1/4</span>
+                            </button>
+                            <button class="pip-power-btn size-btn" data-size="medium" role="radio" aria-checked="false"
+                                onclick="gsSetPipSize('medium')">
+                                <span class="power-dot"></span>
+                                <span>1/3</span>
+                            </button>
+                        </div>
+                        <button class="pip-power-btn" id="gsBtnPipPower" onclick="gsTogglePip()">
+                            <span class="power-dot" id="gsPipPowerDot"></span>
+                            <span id="gsPipPowerText">PIP OFF</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="pip-body">
+                    <div class="pip-position-layout">
+                        <!-- Top Left -->
+                        <button class="pip-corner-btn top-left" data-pos="top_left" onclick="gsSetPipPos('top_left')">
+                            ↖ TL
+                        </button>
+
+                        <!-- Top Right -->
+                        <button class="pip-corner-btn top-right" data-pos="top_right"
+                            onclick="gsSetPipPos('top_right')">
+                            TR ↗
+                        </button>
+
+                        <!-- Center Monitor -->
+                        <div class="pip-visual-monitor">
+                            <div class="monitor-screen" id="gsPipScreen">
+
+                                <span class="bg-source-tag" id="gsMonitorBgTag">
+                                    CAM 1
+                                </span>
+
+                                <div class="pip-window" id="gsPipWindow">
+                                    <span id="gsPipWindowTag">CAM 2</span>
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <!-- Bottom Left -->
+                        <button class="pip-corner-btn bottom-left" data-pos="bottom_left"
+                            onclick="gsSetPipPos('bottom_left')">
+                            ↙ BL
+                        </button>
+
+                        <!-- Bottom Right -->
+                        <button class="pip-corner-btn bottom-right" data-pos="bottom_right"
+                            onclick="gsSetPipPos('bottom_right')">
+                            BR ↘
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- GoStream Live Stream Confirmation Modal -->
+    <div class="modal-overlay" id="gsStreamModal" style="display: none;">
+        <div class="modal-content" style="max-width: 360px; text-align: center;">
+            <div class="modal-header" style="justify-content: center;">
+                <h2 class="modal-title" id="gsStreamModalTitle">Live Streaming</h2>
+            </div>
+            <p id="gsStreamModalMessage"
+                style="margin: 16px 0 20px; color: var(--text-muted); font-size: 13px; line-height: 1.5;">
+                Are you sure you want to change live stream state?
+            </p>
+            <div class="modal-footer" style="justify-content: center; gap: 12px;">
+                <button class="btn" onclick="closeGsStreamModal()">Cancel</button>
+                <button class="btn btn-danger" id="gsBtnConfirmStreamAction"
+                    onclick="confirmGsStreamAction()">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings / IP Configuration Modal -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal-content">
+            <div class="form-group">
+                <label class="form-label" for="ipInput">IP</label>
+                <input type="text" id="ipInput" class="form-input" placeholder="e.g. 192.168.1.44">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="portInput">Port</label>
+                <input type="number" id="portInput" class="form-input" value="10024">
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn" onclick="closeSettingsModal()">Cancel</button>
+                <button class="btn btn-success" onclick="applySettings()">Connect</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Kill Tasks Modal (Two buttons only: 确定 and 取消; no browser suppress dialog button) -->
+    <div class="modal-overlay" id="confirmKillModal" onclick="if(event.target===this)closeKillModal()">
+        <div class="modal-content" style="max-width: 320px; text-align: center;">
+            <div class="modal-header" style="justify-content: center;">
+                <h2 class="modal-title" style="color: #f87171;">关闭进程</h2>
+            </div>
+            <p style="margin: 16px 0 20px; color: var(--text-muted); font-size: 13px; line-height: 1.5;">
+                确定要关闭 PowerPoint 和 Chrome 诗歌投影窗口吗？
+            </p>
+            <div class="modal-footer" style="justify-content: center; gap: 12px;">
+                <button class="btn" onclick="closeKillModal()">取消</button>
+                <button class="btn btn-action btn-ppt-kill" style="padding: 8px 18px;"
+                    onclick="doKillTasks()">确定关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <script src="/static/js/app.js?v=20261219"></script>
+</body>
+
+</html>

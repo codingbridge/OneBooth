@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hymnary Remote</title>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            touch-action: manipulation;
+            box-sizing: border-box;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 360px;
+            background: var(--card-bg);
+            padding: 24px;
+            border-radius: 20px;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .display-panel {
+            display: none;
+        }
+
+        .display-panel iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        .display-switch {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .display-switch button {
+            pointer-events: auto;
+            padding: 6px 16px;
+            background: white;
+            color: var(--text-main);
+            box-shadow: var(--shadow);
+        }
+
+        h2,
+        h3 {
+            margin-top: 0;
+            text-align: center;
+            color: var(--text-main);
+            font-weight: 700;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 16px;
+            box-sizing: border-box;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+            padding: 12px;
+            width: 100%;
+            font-size: 16px;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+
+        #controlSection h3 {
+            font-size: 14px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+        }
+
+        #currentNumDisplay {
+            font-size: 24px;
+            font-weight: 800;
+            text-align: center;
+            margin-bottom: 20px;
+            color: var(--primary);
+            min-height: 36px;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        #displayNum {
+            margin-bottom: 0;
+            font-size: 24px;
+            font-weight: bold;
+            flex: 1;
+        }
+
+        #sendButton {
+            width: 80px;
+            background-color: var(--accent);
+            color: white;
+            font-size: 16px;
+        }
+
+        #sendButton:disabled {
+            background-color: #cbd5e1;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        .keypad-wrapper {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .presets {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 70px;
+        }
+
+        .presets button {
+            flex: 1;
+            background: white;
+            border: 1px solid #e2e8f0;
+            color: var(--primary);
+            font-size: 14px;
+            font-weight: 800;
+            border-radius: 12px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+            transition: all 0.2s;
+            touch-action: none;
+        }
+
+        .presets button:active {
+            transform: scale(0.95);
+        }
+
+        .keypad {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .keypad button {
+            padding: 16px;
+            font-size: 20px;
+            background-color: #f1f5f9;
+            color: var(--text-main);
+        }
+
+        .keypad button:hover {
+            background-color: #e2e8f0;
+        }
+
+        .keypad button.special {
+            background-color: #e2e8f0;
+            color: var(--text-muted);
+        }
+
+        .history-section {
+            margin-top: 20px;
+            border-top: 1px solid #f1f5f9;
+            padding-top: 20px;
+            display: none;
+            /* Only show when authenticated */
+        }
+
+        .history-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        .history-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .history-item {
+            background: #f1f5f9;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .history-time {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-left: 4px;
+            font-weight: normal;
+        }
+
+        .func-keys {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-top: 24px;
+        }
+
+        .func-keys button {
+            padding: 14px 8px;
+            font-size: 24px;
+            line-height: 1;
+            font-weight: 700;
+            background: white;
+            border: 1px solid #e2e8f0;
+            color: var(--text-main);
+            border-radius: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+            transition: all 0.2s;
+        }
+
+        .func-keys button:hover {
+            background-color: var(--bg);
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-1px);
+        }
+
+        .func-keys button:active {
+            transform: translateY(1px);
+            box-shadow: none;
+        }
+
+        #statusMessage {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 50px;
+            font-size: 14px;
+            font-weight: 600;
+            z-index: 10000;
+            display: none;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        @media (min-width: 769px) and (orientation: landscape) {
+            body {
+                gap: 20px;
+                align-items: stretch;
+            }
+
+            .display-panel {
+                display: block;
+                position: relative;
+                flex: 2;
+                min-width: 0;
+                min-height: calc(100vh - 40px);
+                overflow: hidden;
+                background: #0f172a;
+                box-shadow: var(--shadow-lg);
+            }
+
+            .container {
+                flex: 1;
+                max-width: 360px;
+                overflow-y: auto;
+            }
+        }
+
+        .ppt-section {
+            margin-bottom: 24px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .ppt-section h1 {
+            margin: 0 0 16px;
+            font-size: 18px;
+            text-align: center;
+        }
+
+        .ppt-actions {
+            display: grid;
+                grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .ppt-actions button {
+            min-height: 54px;
+            padding: 10px 8px;
+            color: white;
+            font-size: 13px;
+        }
+
+        .ppt-download { background: #2563eb; }
+        .ppt-hymn { background: #059669; }
+        .ppt-switch { background: #d97706; }
+        .ppt-close { background: #64748b; }
+        .ppt-nav { background: #475569; }
+
+        /* Custom Confirmation Dialog (No browser 'suppress dialog' button) */
+        .confirm-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 99999;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+        }
+
+        .confirm-modal-box {
+            background: white;
+            border-radius: 16px;
+            padding: 22px 24px;
+            max-width: 320px;
+            width: 85%;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            animation: modalFadeIn 0.18s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .confirm-modal-box h3 {
+            margin: 0 0 10px;
+            font-size: 18px;
+            color: #0f172a;
+        }
+
+        .confirm-modal-box p {
+            margin: 0 0 20px;
+            font-size: 14px;
+            color: #64748b;
+            line-height: 1.5;
+        }
+
+        .confirm-modal-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .confirm-modal-btn {
+            flex: 1;
+            padding: 11px 16px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .confirm-modal-btn.cancel {
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .confirm-modal-btn.cancel:active {
+            background: #e2e8f0;
+        }
+
+        .confirm-modal-btn.confirm {
+            background: #ef4444;
+            color: white;
+        }
+
+        .confirm-modal-btn.confirm:active {
+            background: #dc2626;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="statusMessage"></div>
+
+    <div class="display-panel">
+        <iframe src="/hymn/book.html" id="bookFrame" title="Hymn book"></iframe>
+        <iframe src="/hymn/display.html" id="displayFrame" title="Hymn display" style="display: none;"></iframe>
+        <div class="display-switch">
+            <button onclick="switchFrame('book')">book.html</button>
+            <button onclick="switchFrame('display')">display.html</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <section class="ppt-section">
+            <h1>TCAT 中文聚会音响控制</h1>
+            <div class="ppt-actions">
+                <button class="ppt-download" onclick="sendPptAction('download_ppt')">下载并打开 PPT</button>
+                <button class="ppt-hymn" onclick="sendPptAction('display_hymn')">诗歌</button>
+                <button class="ppt-switch" onclick="sendPptAction('goto_ppt')">PPT</button>
+                <button class="ppt-close" onclick="confirmPptClose()">关闭 PPT 和 诗歌</button>
+            </div>
+        </section>
+
+        <div id="pptNavigation" class="ppt-actions" style="display:none;">
+            <button class="ppt-nav" onclick="sendPptAction('ppt_first')">第一张</button>
+            <button class="ppt-nav" onclick="sendPptAction('ppt_previous')">上一张</button>
+            <button class="ppt-nav" onclick="sendPptAction('ppt_next')">下一张</button>
+            <button class="ppt-nav" onclick="sendPptAction('ppt_last')">最后一张</button>
+        </div>
+
+        <div id="controlSection" style="display:none;">
+            <!-- <h3>Now Displaying</h3> -->
+            <!-- <div id="currentNumDisplay"><span id="currentNum"></span></div> -->
+
+            <div class="input-group">
+                <input type="text" id="displayNum" maxlength="5" placeholder="000" inputmode="numeric">
+                <button id="sendButton" disabled>SEND</button>
+            </div>
+
+            <div class="keypad-wrapper">
+                <div class="presets">
+                    <button onclick="sendPreset('901')">聚會</button>
+                    <button onclick="sendPreset('902')">讀經</button>
+                    <button onclick="sendPreset('903')">擘餅</button>
+                    <button onclick="sendPreset('905')">信息</button>
+                </div>
+                <div class="keypad" id="keypad">
+                    <button>1</button><button>2</button><button>3</button>
+                    <button>4</button><button>5</button><button>6</button>
+                    <button>7</button><button>8</button><button>9</button>
+                    <button class="special">B</button><button>0</button><button class="special">Del</button>
+                </div>
+            </div>
+
+            <div class="func-keys">
+                <button onclick="sendScroll('top')" aria-label="顶部" title="顶部">⏫</button>
+                <button data-scroll-direction="up" aria-label="上一页" title="上一页">↑</button>
+                <button onclick="sendScroll('bottom')" aria-label="底部" title="底部">⏬</button>
+                <button data-scroll-direction="down" aria-label="下一页" title="下一页">↓</button>
+            </div>
+
+            <!-- <div id="historySection" class="history-section">
+                <div class="history-title">Recent History</div>
+                <div id="historyList" class="history-list"></div>
+            </div> -->
+        </div>
+    </div>
+
+    <script>
+        let displayNum = document.getElementById('displayNum');
+        // Keypad logic
+        document.querySelectorAll('#keypad button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                let val = btn.textContent;
+                if (val === 'Del') {
+                    displayNum.value = displayNum.value.slice(0, -1);
+                } else if (val === 'B') {
+                    if (displayNum.value.length > 0 && !displayNum.value.includes('B')) {
+                        displayNum.value += 'B';
+                    }
+                } else {
+                    // Don't allow 0 for the first character
+                    if (val === '0' && displayNum.value.length === 0) return;
+
+                    if (displayNum.value.length < 5) {
+                        displayNum.value += val;
+                        // Trigger input event to ensure cleanup
+                        displayNum.dispatchEvent(new Event('input'));
+                    }
+                }
+            });
+        });
+
+        displayNum.addEventListener('input', () => {
+            // Remove leading zeros
+            if (displayNum.value.startsWith('0')) {
+                displayNum.value = displayNum.value.replace(/^0+/, '');
+            }
+            updateSendButton();
+        });
+
+        displayNum.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { sendValue(); }
+            if (e.key === "ArrowUp") { e.preventDefault(); sendScroll("up"); }
+            if (e.key === "ArrowDown") { e.preventDefault(); sendScroll("down"); }
+        });
+
+        document.getElementById('sendButton').addEventListener('click', sendValue);
+
+        function updateSendButton() {
+            document.getElementById('sendButton').disabled = !displayNum.value.trim();
+        }
+
+        updateSendButton();
+
+        let validHymnsCache = null;
+        async function getValidHymns() {
+            if (validHymnsCache) return validHymnsCache;
+            try {
+                const res = await fetch('/api/hymns');
+                validHymnsCache = new Set(await res.json());
+            } catch (e) {
+                return new Set();
+            }
+            return validHymnsCache;
+        }
+
+        async function sendValue() {
+            let rawNum = displayNum.value.trim().toUpperCase();
+            if (!rawNum) return;
+            const validHymns = await getValidHymns();
+
+            if (!validHymns.has(rawNum)) {
+                showStatus('Hymn NOT found: ' + rawNum);
+                displayNum.value = '';
+                return;
+            }
+
+            let num = rawNum;
+
+            try {
+                let res = await fetch('/api/hymn', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: `num=${encodeURIComponent(num)}`
+                });
+
+                if (res.status === 403 || !res.ok) {
+                    location.reload();
+                    return;
+                }
+
+                let text = (await res.text()).trim();
+                if (text === 'OK') {
+                    displayNum.value = '';
+                    updateSendButton();
+                } else {
+                    location.reload();
+                }
+            } catch (e) {
+                location.reload();
+            }
+        }
+
+        async function sendScroll(direction) {
+            console.log('[control] sendScroll:', direction);
+            try {
+                await fetch('/api/scroll', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: `direction=${encodeURIComponent(direction)}`
+                });
+            } catch (e) {
+                console.error('Scroll error:', e);
+            }
+        }
+
+        document.querySelectorAll('[data-scroll-direction]').forEach(button => {
+            const direction = button.dataset.scrollDirection;
+            let holdTimer;
+            let suppressClick = false;
+
+            const stopHolding = () => {
+                clearTimeout(holdTimer);
+            };
+
+            button.addEventListener('pointerdown', event => {
+                if (event.button !== undefined && event.button !== 0) return;
+
+                event.preventDefault();
+                stopHolding();
+                suppressClick = false;
+                button.setPointerCapture(event.pointerId);
+                holdTimer = setTimeout(() => {
+                    suppressClick = true;
+                    const holdCmd = `hold-${direction}`;
+                    console.log('[control] hold timer fired, sending:', holdCmd);
+                    sendScroll(holdCmd);
+                }, 350);
+            });
+
+            const release = () => {
+                stopHolding();
+                if (suppressClick) sendScroll('stop');
+            };
+
+            button.addEventListener('pointerup', release);
+            button.addEventListener('pointercancel', release);
+            button.addEventListener('click', () => {
+                if (suppressClick) {
+                    suppressClick = false;
+                    return;
+                }
+                sendScroll(direction);
+            });
+        });
+
+        function showStatus(msg) {
+            const el = document.getElementById('statusMessage');
+            el.innerText = msg;
+            el.style.display = 'block';
+            el.style.opacity = '1';
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => { el.style.display = 'none'; }, 300);
+            }, 3000);
+        }
+
+        function sendPreset(num) {
+            displayNum.value = num;
+            sendValue();
+        }
+
+        function sendPptAction(action) {
+            showStatus('正在发送指令……');
+            fetch('/action/' + action, { method: 'POST' })
+                .then(async response => {
+                    const message = await response.text();
+                    showStatus(message);
+                    if (response.ok) {
+                        if (action === 'goto_ppt') {
+                            document.getElementById('pptNavigation').style.display = 'grid';
+                            document.getElementById('controlSection').style.display = 'none';
+                        } else if (action === 'display_hymn') {
+                            document.getElementById('pptNavigation').style.display = 'none';
+                            document.getElementById('controlSection').style.display = 'block';
+                        }
+                    }
+                })
+                .catch(error => showStatus('操作失败: ' + error));
+        }
+
+        function confirmPptClose() {
+            const modal = document.getElementById('confirmCloseModal');
+            if (modal) {
+                modal.style.display = 'flex';
+            } else if (confirm('确定要关闭 PowerPoint 和 Chrome 吗？')) {
+                sendPptAction('kill_tasks');
+            }
+        }
+
+        function closePptModal() {
+            const modal = document.getElementById('confirmCloseModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function doPptClose() {
+            closePptModal();
+            sendPptAction('kill_tasks');
+        }
+
+        function switchFrame(frameName) {
+            document.getElementById('bookFrame').style.display = frameName === 'book' ? 'block' : 'none';
+            document.getElementById('displayFrame').style.display = frameName === 'display' ? 'block' : 'none';
+        }
+    </script>
+
+    <!-- Custom Confirmation Modal (Two buttons only: 确定 and 取消; no browser 'suppress dialog' button) -->
+    <div id="confirmCloseModal" class="confirm-modal-overlay" style="display:none;" onclick="if(event.target===this)closePptModal()">
+        <div class="confirm-modal-box">
+            <h3>关闭进程</h3>
+            <p>确定要关闭 PowerPoint 和 Chrome 吗？</p>
+            <div class="confirm-modal-actions">
+                <button class="confirm-modal-btn cancel" onclick="closePptModal()">取消</button>
+                <button class="confirm-modal-btn confirm" onclick="doPptClose()">确定</button>
+            </div>
+        </div>
+    </div>
+
+</body>
+
+</html>
