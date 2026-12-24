@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import struct
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from typing import Any, List, Optional, Tuple, Union
 
@@ -161,8 +161,7 @@ def decode_packet(data: bytes) -> Tuple[Optional[GoStreamCommand], int]:
         # Discard leading junk bytes before header
         return None, header_idx
 
-    # Header is at index 0. Check if we have enough bytes for length field
-    proto_id = data[2]
+    # Header is at index 0 (byte 2 is the protocol id). Check if we have enough bytes for length field
     length = struct.unpack("<H", data[3:5])[0]
     if length < 2:
         # Invalid length (must at least include 2-byte CRC), skip header

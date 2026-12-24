@@ -3,21 +3,16 @@ Comprehensive Unit Tests for Osee GoStream Deck Control Suite
 """
 
 import asyncio
-import pytest
-from starlette.testclient import TestClient
 
 from app.devices.gostream.protocol import (
     CommandType,
     GoStreamCommand,
-    GoStreamSource,
     PacketStreamBuffer,
-    PipPosition,
-    PipSize,
     crc16_modbus,
     decode_packet,
     encode_packet,
 )
-from app.devices.gostream.client import OseeGoStreamClient, normalize_source
+from app.devices.gostream.client import OseeGoStreamClient
 
 
 # =============================================================================

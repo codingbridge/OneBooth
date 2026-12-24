@@ -99,9 +99,6 @@ class XR12Client:
     def add_listener(self, listener: Callable[[dict], None]):
         self._ws_listeners.add(listener)
 
-    def remove_listener(self, listener: Callable[[dict], None]):
-        self._ws_listeners.discard(listener)
-
     def _broadcast(self, event_type: str, data: dict):
         payload = {"type": event_type, "data": data, "timestamp": time.time()}
         for listener in list(self._ws_listeners):

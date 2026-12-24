@@ -176,8 +176,6 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
-
-
 /* MAIN VOLUME SECTION ON TOP */
 .main-volume-top {
   background: #181c25;
@@ -936,14 +934,6 @@ body {
   color: #f9fafb;
 }
 
-.close-btn {
-  background: transparent;
-  border: none;
-  color: #9ca3af;
-  font-size: 20px;
-  cursor: pointer;
-}
-
 .form-group {
   margin-bottom: 12px;
 }
@@ -971,30 +961,11 @@ body {
   border-color: #38bdf8;
 }
 
-.radio-group {
-  display: flex;
-  gap: 12px;
-}
-
-.radio-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  cursor: pointer;
-}
-
 .modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
-}
-
-.help-text {
-  font-size: 10px;
-  color: #9ca3af;
-  margin-top: 3px;
 }
 
 /* Toast */
@@ -1026,37 +997,6 @@ body {
 /* ==========================================================================
    Tab Navigation & PPT / Hymn Media UI (Option A)
    ========================================================================== */
-
-.top-nav-tabs {
-  display: flex;
-  align-items: center;
-  background: #11141a;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 2px;
-  gap: 3px;
-}
-
-.top-nav-tabs .tab-btn {
-  padding: 5px 12px;
-  font-size: 11px;
-  font-weight: 800;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.top-nav-tabs .tab-btn.active {
-  background: #2563eb;
-  color: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-}
 
 .live-hymn-badge {
   background: #11141a;
@@ -1119,52 +1059,6 @@ body {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
 }
 
-.media-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.media-title-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.media-badge {
-  background: #1e293b;
-  border: 1px solid #38bdf8;
-  color: #38bdf8;
-  font-size: 10px;
-  font-weight: 900;
-  padding: 2px 6px;
-  border-radius: 4px;
-  letter-spacing: 0.5px;
-}
-
-.media-badge.hymn-badge {
-  border-color: #10b981;
-  color: #10b981;
-}
-
-.media-title {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--text-main);
-  letter-spacing: 0.5px;
-}
-
-.ppt-status-badge,
-.current-hymn-badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: #11141a;
-  border: 1px solid var(--border-color);
-  color: var(--text-muted);
-}
-
 .ppt-actions-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1193,10 +1087,6 @@ body {
 
 .btn-ppt-dl {
   background: #2563eb;
-}
-
-.btn-ppt-hymn {
-  background: #059669;
 }
 
 .btn-ppt-switch {
@@ -1414,17 +1304,6 @@ body {
    Osee GoStream Deck Video Switcher Console Styles
    ========================================================================== */
 
-
-
-/* 
-.gs-console-container {
-  max-width: 1000px;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-} */
-
 .sub-bar {
   display: flex;
   justify-content: space-between;
@@ -1490,75 +1369,11 @@ body {
   font-size: 12px;
 }
 
-.tally-legend {
-  display: flex;
-  gap: 15px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pgm-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ef4444;
-  box-shadow: 0 0 6px #ef4444;
-}
-
-.pvw-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 6px #22c55e;
-}
-
 .bus-row {
   display: flex;
   align-items: center;
   gap: 14px;
   margin-bottom: 12px;
-}
-
-.bus-label {
-  width: 90px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.label-tag {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  padding: 3px 6px;
-  border-radius: 4px;
-  text-align: center;
-}
-
-.red-tag {
-  background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.4);
-}
-
-.green-tag {
-  background: rgba(34, 197, 94, 0.15);
-  color: #22c55e;
-  border: 1px solid rgba(34, 197, 94, 0.4);
-}
-
-.label-sub {
-  font-size: 9px;
-  color: var(--text-muted);
-  font-weight: 600;
-  text-align: center;
 }
 
 .button-bank {
@@ -1616,7 +1431,6 @@ body {
   color: #fecaca !important;
 }
 
-.pvw-btn.active,
 .bus-btn.is-pvw {
   background: linear-gradient(180deg, #16a34a, #15803d) !important;
   border-color: #4ade80 !important;
@@ -1624,7 +1438,6 @@ body {
   box-shadow: 0 0 16px rgba(34, 197, 94, 0.6) !important;
 }
 
-.pvw-btn.active .btn-title,
 .bus-btn.is-pvw .btn-title {
   color: #bbf7d0 !important;
 }
@@ -1642,215 +1455,6 @@ body {
 
 .btn-mode-tag:empty {
   display: none;
-}
-
-.transition-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-color);
-  gap: 15px;
-}
-
-.trans-group {
-  display: flex;
-  gap: 12px;
-  flex: 1;
-}
-
-.action-btn {
-  flex: 1;
-  min-height: 56px;
-  border-radius: 8px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  transition: all 0.15s ease;
-  font-weight: 800;
-}
-
-.cut-btn {
-  background: #262c38;
-  border: 2px solid #4b5563;
-  color: #ffffff;
-}
-
-.cut-btn:hover {
-  background: #374151;
-  border-color: #6b7280;
-}
-
-.cut-btn:active {
-  background: #dc2626;
-  border-color: #f87171;
-  box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
-}
-
-.auto-btn {
-  background: #142a20;
-  border: 2px solid #166534;
-  color: #4ade80;
-}
-
-.auto-btn:hover {
-  background: #19382b;
-  border-color: #22c55e;
-}
-
-.auto-btn:active,
-.auto-btn.trans-anim {
-  background: #16a34a;
-  color: #ffffff;
-  border-color: #4ade80;
-  box-shadow: 0 0 16px rgba(34, 197, 94, 0.6);
-}
-
-.btn-huge {
-  font-size: 18px;
-  font-weight: 900;
-  letter-spacing: 1px;
-}
-
-.btn-desc {
-  font-size: 10px;
-  font-weight: 600;
-  opacity: 0.7;
-}
-
-.ftb-group {
-  width: 120px;
-}
-
-.ftb-btn {
-  width: 100%;
-  min-height: 56px;
-  background: #1c1f26;
-  border: 2px solid #374151;
-  color: var(--text-muted);
-}
-
-.ftb-btn:hover {
-  border-color: #ef4444;
-  color: #f87171;
-}
-
-.ftb-btn.active {
-  background: #2a1111;
-  border-color: #ef4444;
-  color: #ef4444;
-  box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
-}
-
-.ftb-state-label {
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.split-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-@media (max-width: 800px) {
-  .split-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.card-badge {
-  background: #1e222b;
-  color: var(--text-muted);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 4px;
-}
-
-.card-badge.live {
-  background: rgba(239, 68, 68, 0.2);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.4);
-}
-
-.stream-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  align-items: center;
-  padding: 10px 0;
-}
-
-.stream-timer-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.timer-label {
-  font-size: 10px;
-  color: var(--text-muted);
-  font-weight: 700;
-  letter-spacing: 0.8px;
-}
-
-.timer-display {
-  font-family: monospace;
-  font-size: 30px;
-  font-weight: 800;
-  color: var(--text-main);
-  letter-spacing: 2px;
-}
-
-.stream-actions {
-  width: 100%;
-  max-width: 300px;
-}
-
-.stream-main-btn {
-  width: 100%;
-  min-height: 52px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: all 0.2s ease;
-}
-
-.stream-main-btn.start-stream {
-  background: linear-gradient(180deg, #14532d, #0f3d21);
-  border: 2px solid #22c55e;
-  color: #4ade80;
-}
-
-.stream-main-btn.start-stream:hover {
-  background: #166534;
-  border-color: #4ade80;
-}
-
-.stream-main-btn.stop-stream {
-  background: linear-gradient(180deg, #b91c1c, #991b1b);
-  border: 2px solid #ef4444;
-  color: #ffffff;
-  box-shadow: 0 0 16px rgba(239, 68, 68, 0.5);
-}
-
-.stream-safety-opt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--text-muted);
 }
 
 .pip-card .section-header {

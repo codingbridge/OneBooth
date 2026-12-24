@@ -112,33 +112,12 @@
             transform: scale(0.95);
         }
 
-        .btn-primary {
-            background-color: var(--primary);
-            color: white;
-            padding: 12px;
-            width: 100%;
-            font-size: 16px;
-        }
-
-        .btn-primary:hover {
-            background-color: var(--primary-hover);
-        }
-
         #controlSection h3 {
             font-size: 14px;
             color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 0.05em;
             margin-bottom: 8px;
-        }
-
-        #currentNumDisplay {
-            font-size: 24px;
-            font-weight: 800;
-            text-align: center;
-            margin-bottom: 20px;
-            color: var(--primary);
-            min-height: 36px;
         }
 
         .input-group {
@@ -218,43 +197,6 @@
         .keypad button.special {
             background-color: #e2e8f0;
             color: var(--text-muted);
-        }
-
-        .history-section {
-            margin-top: 20px;
-            border-top: 1px solid #f1f5f9;
-            padding-top: 20px;
-            display: none;
-            /* Only show when authenticated */
-        }
-
-        .history-title {
-            font-size: 12px;
-            text-transform: uppercase;
-            color: var(--text-muted);
-            margin-bottom: 10px;
-        }
-
-        .history-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .history-item {
-            background: #f1f5f9;
-            padding: 4px 10px;
-            border-radius: 8px;
-            font-size: 14px;
-            color: var(--text-main);
-            font-weight: 600;
-        }
-
-        .history-time {
-            font-size: 10px;
-            color: var(--text-muted);
-            margin-left: 4px;
-            font-weight: normal;
         }
 
         .func-keys {
@@ -477,8 +419,6 @@
         </div>
 
         <div id="controlSection" style="display:none;">
-            <!-- <h3>Now Displaying</h3> -->
-            <!-- <div id="currentNumDisplay"><span id="currentNum"></span></div> -->
 
             <div class="input-group">
                 <input type="text" id="displayNum" maxlength="5" placeholder="000" inputmode="numeric">
@@ -506,11 +446,6 @@
                 <button onclick="sendScroll('bottom')" aria-label="底部" title="底部">⏬</button>
                 <button data-scroll-direction="down" aria-label="下一页" title="下一页">↓</button>
             </div>
-
-            <!-- <div id="historySection" class="history-section">
-                <div class="history-title">Recent History</div>
-                <div id="historyList" class="history-list"></div>
-            </div> -->
         </div>
     </div>
 

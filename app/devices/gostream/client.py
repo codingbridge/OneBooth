@@ -124,11 +124,6 @@ class OseeGoStreamClient:
         if callback not in self._listeners:
             self._listeners.append(callback)
 
-    def remove_listener(self, callback: Callable[[dict], None]):
-        """Remove a previously registered callback."""
-        if callback in self._listeners:
-            self._listeners.remove(callback)
-
     def _notify(self, event_type: str = "state_update", extra: Optional[dict] = None):
         """Notify all listeners of a state change or packet event."""
         payload = {

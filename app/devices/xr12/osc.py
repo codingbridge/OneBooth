@@ -5,7 +5,7 @@ Handles OSC messages and bundles with standard types: float, int, string, blob.
 """
 
 import struct
-from typing import Any, List, Tuple, Union
+from typing import Any, List, Tuple
 
 
 def _pad4(length: int) -> int:

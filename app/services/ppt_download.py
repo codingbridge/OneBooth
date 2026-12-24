@@ -5,7 +5,6 @@ import io
 import pickle
 import subprocess
 import re
-from datetime import datetime
 import platform
 
 from googleapiclient.discovery import build
@@ -13,9 +12,6 @@ from googleapiclient.http import MediaIoBaseDownload
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
 
-import webbrowser
-import time 
-import pyautogui
 import fitz  # PyMuPDF
 from pptx import Presentation
 from pptx.util import Inches
@@ -110,8 +106,6 @@ def generate_token_for_account(account_name):
 
     with open(token_path, "wb") as f:
         pickle.dump(creds, f)
-
-    # print(f"✅ Saved token for {account_name} to {token_path}")
 
 def authenticate(account_name="chn"):
     token_path = os.path.join(BASE_DIR, f'token_{account_name}.pickle')
@@ -280,11 +274,6 @@ def open_ppt(file_path):
     else:  # Linux
         subprocess.Popen(['xdg-open', file_path])
 
-def open_chrome(url):
-    webbrowser.open(url)
-    time.sleep(2)
-    pyautogui.press('f11')
-
 def convert_pdf_to_pptx(pdf_path):
     print(f"🔄 converyting PDF to PPTX: {pdf_path}")
     pptx_path = pdf_path.rsplit('.', 1)[0] + '.pptx'
@@ -355,9 +344,6 @@ def main():
     else:
         print("❌ file path is invalid.")
         return
-
-    # time.sleep(3)
-    # open_chrome("https://tca.to/newhymn/display.html")
 
 
 if __name__ == '__main__':

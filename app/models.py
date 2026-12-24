@@ -1,4 +1,4 @@
-from typing import Any, List, Optional
+from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -59,27 +59,3 @@ class ConnectRequest(BaseModel):
     port: int = 10024
     mock_mode: bool = False
 
-
-# Hymn & PPT Models
-class HymnSetRequest(BaseModel):
-    num: str = ""
-
-
-class HymnScrollRequest(BaseModel):
-    direction: str
-
-
-class HymnScrollEvent(BaseModel):
-    seq: int
-    cmd: str
-
-
-class HymnStateResponse(BaseModel):
-    num: str
-    seq: int
-    events: List[HymnScrollEvent] = []
-
-
-class PptActionResponse(BaseModel):
-    message: str
-    status_code: int = 200

@@ -140,10 +140,6 @@ function handleIncomingMessage(msg) {
     } else if (msg.type === "ppt_status") {
         const data = msg.data;
         if (data) {
-            const statusEl = document.getElementById("pptStatusBadge");
-            if (statusEl) {
-                statusEl.textContent = data.code === 200 ? "READY" : "STATUS";
-            }
             showToast(data.message || "PPT Action executed");
         }
     } else if (msg.type === "gostream_state") {
@@ -733,7 +729,6 @@ let currentActiveTab = "mixer";
 function switchMainTab(tab) {
     currentActiveTab = tab;
     const btnMixer = document.getElementById("navTabMixer");
-    const btnMedia = document.getElementById("navTabMedia");
     const btnSwitcher = document.getElementById("navTabSwitcher");
     const viewMixer = document.getElementById("tabViewMixer");
     const viewMedia = document.getElementById("tabViewMedia");
@@ -741,7 +736,6 @@ function switchMainTab(tab) {
     const layoutToggleBtn = document.getElementById("layoutToggleBtn");
 
     if (btnMixer) btnMixer.classList.toggle("active", tab === "mixer");
-    if (btnMedia) btnMedia.classList.toggle("active", tab === "media");
     if (btnSwitcher) btnSwitcher.classList.toggle("active", tab === "switcher");
 
     if (viewMixer) viewMixer.style.display = (tab === "mixer") ? "flex" : "none";
@@ -788,12 +782,9 @@ function doKillTasks() {
 
 function updateHymnDisplay(num) {
     const liveBadge = document.getElementById("liveHymnBadge");
-    const label = document.getElementById("currentHymnLabel");
     const displayNum = num || "901";
     const text = `HYMN: ${displayNum}`;
-    const labelText = `当前: ${displayNum}`;
     if (liveBadge) liveBadge.textContent = text;
-    if (label) label.textContent = labelText;
 }
 
 function renderHymnHistory(historyList) {
@@ -983,13 +974,6 @@ function updateGoStreamUI(data) {
 
     // PGM / PVW buttons
     updateGsBusButtons("gsPgmBank", gostreamState.pgm, gostreamState.pvw);
-    updateGsBusButtons("gsPvwBank", gostreamState.pvw);
-
-    // FTB
-    const btnFtb = document.getElementById("gsBtnFtb");
-    const ftbLabel = document.getElementById("gsFtbLabel");
-    if (btnFtb) btnFtb.classList.toggle("active", !!gostreamState.ftb_active);
-    if (ftbLabel) ftbLabel.textContent = gostreamState.ftb_active ? "BLACK" : "OFF";
 
     // Streaming UI
     updateGsStreamingUI(gostreamState.streaming, gostreamState.stream_duration_sec);
@@ -1155,11 +1139,6 @@ function gsToggleCam(source) {
     }
 }
 
-function gsSetPGM(source) {
-    const src = parseInt(source, 10);
-    sendGsAction("gostream_set_pgm", { source: src }, `/api/gostream/pgm/${src}`);
-}
-
 function gsSetPVW(source) {
     const src = parseInt(source, 10);
     sendGsAction("gostream_set_pvw", { source: src }, `/api/gostream/pvw/${src}`);
@@ -1167,19 +1146,6 @@ function gsSetPVW(source) {
 
 function gsCut() {
     sendGsAction("gostream_cut", {}, "/api/gostream/cut");
-}
-
-function gsAuto() {
-    const btnAuto = document.getElementById("gsBtnAuto");
-    if (btnAuto) {
-        btnAuto.classList.add("trans-anim");
-        setTimeout(() => btnAuto.classList.remove("trans-anim"), 400);
-    }
-    sendWs({ action: "gostream_auto" });
-}
-
-function gsFtb() {
-    sendWs({ action: "gostream_ftb" });
 }
 
 function openGsStreamModal() {
@@ -1197,20 +1163,11 @@ function openGsStreamModal() {
     const msg = document.getElementById("gsStreamModalMessage");
     const confirmBtn = document.getElementById("gsBtnConfirmStreamAction");
 
-    if (isLive) {
-        if (title) title.textContent = "Stop Live Stream?";
-        if (msg) msg.textContent = "Are you sure you want to stop the live stream broadcast? Viewers will be disconnected.";
-        if (confirmBtn) {
-            confirmBtn.className = "btn btn-danger";
-            confirmBtn.textContent = "Stop Stream";
-        }
-    } else {
-        if (title) title.textContent = "Start Live Stream?";
-        if (msg) msg.textContent = "Are you ready to go LIVE on Osee GoStream Deck broadcast outputs?";
-        if (confirmBtn) {
-            confirmBtn.className = "btn btn-success";
-            confirmBtn.textContent = "Start Stream";
-        }
+    if (title) title.textContent = "Stop Live Stream?";
+    if (msg) msg.textContent = "Are you sure you want to stop the live stream broadcast? Viewers will be disconnected.";
+    if (confirmBtn) {
+        confirmBtn.className = "btn btn-danger";
+        confirmBtn.textContent = "Stop Stream";
     }
 
     if (modal) modal.style.display = "flex";
@@ -1232,10 +1189,6 @@ function confirmGsStreamActionDirect() {
 
 function gsTogglePip() {
     sendGsAction("gostream_toggle_pip", {}, "/api/gostream/pip/toggle");
-}
-
-function gsSetPipSource(source) {
-    sendWs({ action: "gostream_set_pip_source", source: parseInt(source, 10) });
 }
 
 function gsSetPipPos(pos) {
