@@ -1,4 +1,3 @@
-import os
 import platform
 import subprocess
 import sys
@@ -307,19 +306,14 @@ class PptService:
         if self.is_powerpoint_running():
             return "请关闭 PowerPoint 后再尝试下载。", 409
 
+        # Runs in its own process: the first Google sign-in opens a browser and blocks.
         if getattr(sys, "frozen", False):
-            try:
-                subprocess.Popen([sys.executable, "--download-ppt"], cwd=base_dir)
-                return "已开始下载并打开 PPT……", 200
-            except Exception as e:
-                return f"运行下载脚本失败：{e}", 500
-
-        script_path = os.path.join(base_dir, "auto_download_ppt.py")
-        if not os.path.exists(script_path):
-            return f"找不到下载脚本：{script_path}", 404
+            cmd = [sys.executable, "--download-ppt"]
+        else:
+            cmd = [sys.executable, "-m", "app.services.ppt_download"]
 
         try:
-            subprocess.Popen([sys.executable, script_path], cwd=base_dir)
+            subprocess.Popen(cmd, cwd=base_dir)
             return "已开始下载并打开 PPT……", 200
         except Exception as e:
             return f"运行下载脚本失败：{e}", 500

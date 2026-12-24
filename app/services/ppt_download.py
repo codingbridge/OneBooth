@@ -1,8 +1,6 @@
-import json
 import shutil
 import hashlib
 import os
-import sys
 import io
 import pickle
 import subprocess
@@ -22,16 +20,18 @@ import fitz  # PyMuPDF
 from pptx import Presentation
 from pptx.util import Inches
 
+from app.config import APP_CONFIG
+from app.config import BASE_DIR as APP_BASE_DIR
+from app.config import LYRICS_DIR as APP_LYRICS_DIR
+
 # ======================
 # 配置区（你只需要改这里）
 # ======================
 SCOPES = ['https://www.googleapis.com/auth/drive.readonly']
 
-BASE_DIR = (
-    os.path.dirname(os.path.abspath(sys.executable))
-    if getattr(sys, "frozen", False)
-    else os.path.dirname(os.path.abspath(__file__))
-)
+# credentials.json, token_<account>.pickle and config.json live in the project
+# root (or next to the .exe), the same folder the server uses.
+BASE_DIR = str(APP_BASE_DIR)
 
 DEFAULTS = {
     "drive_folder_id": "1KOApbFcXt-k2I3DoPz44uumle_Lfld6Q",
@@ -40,33 +40,15 @@ DEFAULTS = {
     "keywords": ["chin", "chinese", "chn"],
     "download_folder": r"C:\Apps\WeeklyPPT",
     "hymn_files": ["hymn902.html", "hymn905.html"],
-    "lyrics_dir": "../lyrics",
 }
 
-
-def load_settings():
-    """Defaults above, overridden by any matching keys in config.json (shared with app.py)."""
-    cfg = dict(DEFAULTS)
-    try:
-        with open(os.path.join(BASE_DIR, "config.json"), encoding="utf-8") as f:
-            cfg.update({k: v for k, v in json.load(f).items() if k in DEFAULTS})
-    except (OSError, ValueError):
-        pass
-    return cfg
-
-
-def resolve_lyrics_folder(raw_path: str) -> str:
-    expanded = os.path.expanduser(raw_path)
-    if os.path.isabs(expanded):
-        return os.path.abspath(expanded)
-    return os.path.abspath(os.path.join(BASE_DIR, expanded))
-
-
-SETTINGS = load_settings()
+# Defaults above, overridden by any matching keys in config.json.
+SETTINGS = {**DEFAULTS, **{k: v for k, v in APP_CONFIG.items() if k in DEFAULTS}}
 FOLDER_ID = SETTINGS["drive_folder_id"]
 KEYWORDS = SETTINGS["keywords"]
 DOWNLOAD_FOLDER = SETTINGS["download_folder"]
-LYRICS_FOLDER = resolve_lyrics_folder(SETTINGS["lyrics_dir"])
+# Same lyrics folder the server serves at /lyrics (config.json lyrics_dir or LYRICS_DIR env).
+LYRICS_FOLDER = str(APP_LYRICS_DIR)
 
 def normalize_filename(filename):
     """

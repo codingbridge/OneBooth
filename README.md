@@ -109,15 +109,19 @@ AudioControl/
 │   │       └── protocol.py # GoStream Protocol (GSP) packet encoding/decoding
 │   ├── services/
 │   │   ├── hymn_service.py # Hymn selection, scroll events & history
-│   │   └── ppt_service.py  # PowerPoint / window control on the booth PC
+│   │   ├── ppt_service.py  # PowerPoint / window control on the booth PC
+│   │   └── ppt_download.py # Weekly PPT + hymn download from Google Drive (own process)
 │   ├── static/
 │   │   ├── css/style.css # Professional dark console styling
 │   │   └── js/app.js     # Touch-friendly faders, WebSocket client & UI sync
 │   └── templates/
 │       └── index.html    # Mixing console HTML5 user interface
+├── hymn/                 # Hymn control & projector pages, served at /hymn
+├── tests/                # pytest suite (shared fixtures in conftest.py)
 ├── requirements.txt      # Python dependencies
-├── run.py                # Server launcher script
-├── test_app.py           # Automated unit and integration test suite
+├── requirements-dev.txt  # + test dependencies
+├── pytest.ini
+├── run.py                # Server launcher (run.py --download-ppt runs the Drive download)
 └── README.md             # Documentation
 ```
 
@@ -153,11 +157,6 @@ Interactive API documentation with live execution is available at:
 Install the test dependencies, then run the test suite:
 ```bash
 pip install -r requirements-dev.txt
-python3 test_app.py
+python3 -m pytest
 ```
-Outputs:
-```text
-Ran 12 tests in 0.023s
-OK
-```
-Tests verify OSC message binary encoding/decoding, non-linear decibel conversions, all REST routes, and real-time bidirectional WebSocket synchronization.
+Tests cover OSC encoding and dB math, the mixer, hymn, PPT and GoStream routes, PIN login, WebSocket sync, and the Drive download's file-name handling.

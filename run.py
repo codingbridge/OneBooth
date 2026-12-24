@@ -46,9 +46,9 @@ def main():
     multiprocessing.freeze_support()
 
     if "--download-ppt" in sys.argv:
-        import auto_download_ppt
+        from app.services import ppt_download
 
-        auto_download_ppt.main()
+        ppt_download.main()
         return
 
     local_ip = get_local_ip()
