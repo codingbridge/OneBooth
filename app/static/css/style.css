@@ -225,7 +225,7 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-  touch-action: none;
+  touch-action: pan-y; /* see .rows-layout .fader-track-container */
   cursor: pointer;
 }
 
@@ -786,7 +786,9 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-  touch-action: none;
+  /* Swiping up/down over a horizontal fader scrolls the page; app.js only
+     moves the fader on a sideways drag or a tap. */
+  touch-action: pan-y;
   cursor: pointer;
 }
 
@@ -917,6 +919,13 @@ body {
   #tabViewMixer .media-container {
     padding-left: 8px;
     padding-right: 8px;
+  }
+
+  /* The six channels don't fit under Main LR on a phone. Scroll the whole
+     mixer tab instead of a small box inside it. */
+  .mixer-surface.rows-layout {
+    flex: none;
+    overflow-y: visible;
   }
 
   .rows-layout .channel-strip {

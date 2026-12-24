@@ -315,6 +315,49 @@ function setupFaderInteractions() {
     setupMainFader();
 }
 
+// Horizontal faders let a finger swipe up or down over them to scroll the page
+// (CSS touch-action: pan-y). So a touch doesn't move the fader straight away:
+// it starts a drag once the finger goes sideways, or sets the level on a tap.
+// A swipe up or down leaves the level alone. Mouse input starts a drag at once.
+const TOUCH_SLOP_PX = 8;
+
+function addFaderPointerDown(container, isHorizontal, startDrag) {
+    let pending = null; // touch that hasn't been read as a drag or a scroll yet
+
+    container.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (e.pointerType !== "mouse" && isHorizontal()) {
+            pending = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            return;
+        }
+        startDrag(e);
+    });
+
+    // Registered before the fader's own move / up handlers, so they see the drag
+    // that this starts.
+    container.addEventListener("pointermove", (e) => {
+        if (!pending || e.pointerId !== pending.id) return;
+        const dx = Math.abs(e.clientX - pending.x);
+        const dy = Math.abs(e.clientY - pending.y);
+        if (dx >= TOUCH_SLOP_PX && dx > dy) {
+            pending = null;
+            startDrag(e);
+        } else if (dy >= TOUCH_SLOP_PX) {
+            pending = null; // scrolling the page
+        }
+    });
+
+    container.addEventListener("pointerup", (e) => {
+        if (!pending || e.pointerId !== pending.id) return;
+        pending = null;
+        startDrag(e); // a tap: the fader's pointerup handler then finishes it
+    });
+
+    container.addEventListener("pointercancel", () => {
+        pending = null; // the browser took the touch for scrolling
+    });
+}
+
 function setupSingleFader(chId) {
     const container = document.getElementById(`fader-container-${chId}`);
     const cap = document.getElementById(`fader-cap-${chId}`);
@@ -374,8 +417,7 @@ function setupSingleFader(chId) {
         }
     };
 
-    container.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
+    addFaderPointerDown(container, () => currentLayout !== "cols", (e) => {
         isDraggingFader = true;
         activeDragChannel = chId;
         try { container.setPointerCapture(e.pointerId); } catch (_) { }
@@ -476,8 +518,7 @@ function setupMainFader() {
         }
     };
 
-    container.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
+    addFaderPointerDown(container, () => true, (e) => {
         isDraggingFader = true;
         activeDragChannel = null;
         try { container.setPointerCapture(e.pointerId); } catch (_) { }
