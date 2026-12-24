@@ -937,6 +937,20 @@ body {
   .rows-layout .fader-area {
     flex: 1 0 100%;
   }
+
+  /* Main LR: same layout, full-width fader under the label and mute */
+  .main-volume-top {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .main-volume-top .master-mute-btn {
+    margin-left: auto;
+  }
+
+  .main-volume-top .horizontal-track {
+    flex: 1 0 100%;
+  }
 }
 
 /* Settings Modal */
