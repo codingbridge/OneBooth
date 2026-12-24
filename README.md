@@ -86,7 +86,7 @@ The picture viewers see now has a red border and **ON AIR 播出中**. Tapping i
 | :--- | :--- |
 | **Slides 投影片 / Hymn 詩歌** | Puts the PowerPoint slide show or the hymn on the projector. **SHOWING 顯示中** marks the last one chosen here; switching windows by hand on the booth PC is not noticed. |
 | **Previous 上一張 / Next 下一張 / First 第一張 / Last 最後一張** | Changes the slide. |
-| **Hymn number + keypad** | Sends a hymn to the projector. Numbers without a lyrics file are refused, with a message. |
+| **Hymn number + keypad** | Sends a hymn to the projector. As you type, the title and first line appear under the number, so you can check it before pressing **Send 送出**. The full words appear in an amber **PREVIEW 預覽** box above the lyrics map. Numbers without a lyrics file can't be sent. |
 | **901 聚會 · 902 讀經 · 903 擘餅 · 905 信息** | Preset hymn numbers. |
 | **Up 上頁 / Down 下頁 / Top 頂部 / Bottom 底部** | Scrolls the lyrics. Hold Up or Down to scroll continuously. |
 | **Lyrics map** | The whole hymn in small text. A green frame, **ON SCREEN 投影中**, marks the lines on the projector. Tap a line to scroll the projector to it. Scrolling the map itself doesn't move the projector. It is on the left on desktops and landscape iPads; elsewhere, **Show lyrics 顯示歌詞** opens it. |

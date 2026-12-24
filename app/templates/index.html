@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#121418">
     <title>TCAT Audio &amp; Media Control</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=20261224n">
+    <link rel="stylesheet" href="/static/css/style.css?v=20261224o">
 </head>
 
 <body>
@@ -340,6 +340,7 @@
                     <button id="hymnSendBtn" class="hymn-send-btn" onclick="sendHymnFromInput()"
                         disabled>Send 送出</button>
                 </div>
+                <div class="hymn-preview-line" id="hymnPreviewLine" role="status"></div>
                 <div class="hymn-keypad" id="hymnKeypadGrid">
                     <button class="key-btn" data-key="1">1</button>
                     <button class="key-btn" data-key="2">2</button>
@@ -369,6 +370,14 @@
                     <div class="lyrics-title" id="lyricsTitle"></div>
                 </div>
                 <div class="lyrics-body" id="lyricsBody">
+                    <!-- The number being typed, before it is sent; see updateHymnPreview in app.js -->
+                    <div class="lyrics-preview" id="lyricsPreview" hidden>
+                        <div class="preview-head">
+                            <span><b>PREVIEW 預覽</b> <span id="previewTitle"></span></span>
+                            <button class="preview-close" onclick="clearHymnInput()" aria-label="Close preview 關閉預覽">✕</button>
+                        </div>
+                        <div class="preview-rows" id="previewRows"></div>
+                    </div>
                     <p class="lyrics-status" id="lyricsStatus" role="status"></p>
                     <div class="lyrics-map" id="lyricsMap">
                         <div class="lyrics-rows" id="lyricsRows"></div>
@@ -528,7 +537,7 @@
     <div id="toast" class="toast"></div>
 
     <script src="/hymn/lyrics-lines.js?v=20261224a"></script>
-    <script src="/static/js/app.js?v=20261224j"></script>
+    <script src="/static/js/app.js?v=20261224k"></script>
 </body>
 
 </html>

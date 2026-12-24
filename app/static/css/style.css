@@ -971,6 +971,79 @@ body {
   border-radius: 10px;
 }
 
+/* Hymn typed but not sent yet: amber, so it can't be taken for what is on screen */
+.hymn-preview-line {
+  height: 46px; /* fixed, so the keypad doesn't move while typing */
+  margin-bottom: 10px;
+  overflow: hidden;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 23px;
+  white-space: pre-line;
+}
+
+.hymn-preview-line.found {
+  color: #fcd34d;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+
+.hymn-preview-line.missing {
+  color: #fca5a5;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.lyrics-preview {
+  display: flex;
+  flex-direction: column;
+  height: 34vh;
+  border: 2px dashed #f59e0b;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.lyrics-preview[hidden] {
+  display: none;
+}
+
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 12px;
+  background: #451a03;
+  color: #fde68a;
+  font-size: 16px;
+}
+
+.preview-close {
+  min-width: 48px;
+  min-height: 44px;
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.preview-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color-scheme: dark;
+  padding: 8px 6px;
+}
+
+.preview-rows .lyrics-row {
+  cursor: default;
+  pointer-events: none;
+}
+
 .lyrics-row {
   position: relative;
   display: block;
@@ -1096,6 +1169,11 @@ body {
     flex: 1;
     height: auto;
     min-height: 0;
+  }
+
+  .lyrics-preview {
+    flex: 0 0 42%;
+    height: auto;
   }
 
   .lyrics-row {

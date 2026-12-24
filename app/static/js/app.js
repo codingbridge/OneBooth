@@ -725,7 +725,11 @@ function sendHymnFromInput() {
     if (!num) return;
 
     sendHymn(num);
-    input.value = "";
+    clearHymnInput();
+}
+
+function clearHymnInput() {
+    document.getElementById("hymnInput").value = "";
     updateHymnSendButton();
 }
 
@@ -742,6 +746,57 @@ function updateHymnSendButton() {
     if (input && btn) {
         btn.disabled = !input.value.trim();
     }
+    updateHymnPreview();
+}
+
+// --- Hymn Preview ---
+// Shows the hymn being typed before it goes to the projector.
+
+const PREVIEW_HINT = "Type a number to check the hymn before sending. 輸入號碼，可先預覽再送出。";
+let previewNum = ""; // the number the preview is for, "" when nothing is typed
+let previewTimer = null;
+
+function updateHymnPreview() {
+    const num = document.getElementById("hymnInput").value.trim().toUpperCase().replace(/^0+/, "");
+    if (num === previewNum) return;
+    previewNum = num;
+    clearTimeout(previewTimer);
+    // Never leave the previous number's words next to a new number.
+    showHymnPreview(num ? `${num} …` : PREVIEW_HINT);
+    if (num) previewTimer = setTimeout(() => loadHymnPreview(num), 200); // wait for the next digit
+}
+
+async function loadHymnPreview(num) {
+    let html = null;
+    try {
+        html = /^\d{1,3}B?$/.test(num) ? await fetchLyrics(num) : null;
+    } catch (e) {
+        // Sending is still allowed: the server checks the number too.
+        if (num === previewNum) showHymnPreview(`${num}: preview not available 無法預覽`);
+        return;
+    }
+    if (num !== previewNum) return; // more was typed meanwhile
+    if (html === null) {
+        document.getElementById("hymnSendBtn").disabled = true;
+        showHymnPreview(`No hymn ${num}. 沒有 ${num} 這首詩歌。`, { missing: true });
+        return;
+    }
+    const { title, lines } = readLyrics(num, html);
+    const firstLine = lines.length ? lines[0].text.trim().split("\n")[0] : "No lyrics to preview 沒有可預覽的歌詞";
+    showHymnPreview(`${title}\n${firstLine}`, { title, lines });
+}
+
+function showHymnPreview(text, { missing = false, title = "", lines = [] } = {}) {
+    const line = document.getElementById("hymnPreviewLine");
+    line.textContent = text;
+    line.classList.toggle("missing", missing);
+    line.classList.toggle("found", !!title);
+
+    const rows = document.getElementById("previewRows");
+    document.getElementById("previewTitle").textContent = title;
+    rows.replaceChildren(...lines.map((item, i) => makeLyricsRow("div", item, i)));
+    rows.scrollTop = 0;
+    document.getElementById("lyricsPreview").hidden = !lines.length;
 }
 
 function setupHymnInteractions() {
@@ -846,15 +901,44 @@ let projectorPosition = null; // { num, top, bottom } in lines, or null when no 
 let browsingUntil = 0;
 let browseTimer = null;
 
+// The lyrics file of a hymn, or null when there is none. Throws if the server can't be reached.
+async function fetchLyrics(num) {
+    // Always check for a newer file: 902 and 905 change every week.
+    const res = await fetch(`/lyrics/hymn${num}.html`, { cache: "no-cache" });
+    if (res.ok) return res.text();
+    if (res.status === 404) return null;
+    throw new Error(`HTTP ${res.status}`);
+}
+
+// Copy only the text out of a lyrics file, so nothing in it can run on this page.
+function readLyrics(num, html) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const chineseTitle = (doc.title.match(/[\u4e00-\u9fa5]+/g) || []).join("");
+    doc.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+    return {
+        title: `${num} ${chineseTitle}`.trim(),
+        lines: getLyricLines(doc).map(({ el, label, block }) =>
+            ({ text: block ? el.textContent : el.textContent.trim(), label, block })),
+    };
+}
+
+function makeLyricsRow(tag, { text, label, block }, i) {
+    const row = document.createElement(tag);
+    row.className = "lyrics-row";
+    row.classList.toggle("verse-start", !!label && i > 0);
+    row.classList.toggle("lyrics-block", block);
+    if (label) row.dataset.label = label;
+    row.textContent = text;
+    return row;
+}
+
 async function loadLyricsMap(rawNum) {
     const num = (rawNum || "").replace(/^0+/, "");
     if (!num) return;
     const request = ++lyricsMap.request;
     let html = "";
     try {
-        // Always check for a newer file: 902 and 905 change every week.
-        const res = await fetch(`/lyrics/hymn${num}.html`, { cache: "no-cache" });
-        if (res.ok) html = await res.text();
+        html = await fetchLyrics(num) || "";
     } catch (e) {
         console.error("Could not load the lyrics:", e);
     }
@@ -866,23 +950,14 @@ async function loadLyricsMap(rawNum) {
 }
 
 function buildLyricsMap(num, html) {
-    // Copy only the text out of the file, so nothing in it can run on this page.
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const chineseTitle = (doc.title.match(/[\u4e00-\u9fa5]+/g) || []).join("");
-    document.getElementById("lyricsTitle").textContent = `${num} ${chineseTitle}`.trim();
-
-    doc.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
-    const rows = getLyricLines(doc).map(({ el, label, block }, i) => {
-        const row = document.createElement("button");
-        row.className = "lyrics-row";
-        row.classList.toggle("verse-start", !!label && i > 0);
-        row.classList.toggle("lyrics-block", block);
-        if (label) row.dataset.label = label;
-        row.textContent = block ? el.textContent : el.textContent.trim();
+    const { title, lines } = readLyrics(num, html);
+    document.getElementById("lyricsTitle").textContent = title;
+    const rows = lines.map((line, i) => {
+        const row = makeLyricsRow("button", line, i);
         row.addEventListener("click", (e) => {
             // A notice is one big block: go to the part that was tapped.
             const rect = row.getBoundingClientRect();
-            const frac = block && e.detail > 0 ? (e.clientY - rect.top) / rect.height : 0;
+            const frac = line.block && e.detail > 0 ? (e.clientY - rect.top) / rect.height : 0;
             sendLyricsLine(i, Math.min(1, Math.max(0, frac)));
         });
         return row;
@@ -1190,6 +1265,7 @@ window.addEventListener("DOMContentLoaded", () => {
     setupGainKnobs();
     setupHymnInteractions();
     setupLyricsMap();
+    showHymnPreview(PREVIEW_HINT);
     updateHymnDisplay("901");
     initWebSocket();
 
