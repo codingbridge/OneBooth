@@ -3,7 +3,8 @@
 import pytest
 from fastapi.testclient import TestClient
 from app import auth
-from app.main import app, gostream
+from app.main import app
+from app.state import gostream
 
 AUTH_COOKIES = {auth.COOKIE_NAME: auth.session_token()}
 

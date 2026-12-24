@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.main import xr12
+from app.state import xr12
 
 
 def test_html_index(client):

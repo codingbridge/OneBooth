@@ -99,7 +99,9 @@ AudioControl/
 │   ├── config.py         # Network & mixer configuration
 │   ├── auth.py           # PIN login and session cookie
 │   ├── models.py         # Pydantic schemas (ChannelState, MainState, etc.)
-│   ├── main.py           # FastAPI application, REST endpoints & WebSocket server
+│   ├── main.py           # FastAPI app: middleware, routers, static mounts
+│   ├── state.py          # XR12 & GoStream client instances, WebSocket broadcast
+│   ├── routes/           # One module per area: login, pages, hymn, ppt, mixer, gostream, ws
 │   ├── devices/          # Network drivers for the booth hardware
 │   │   ├── xr12/
 │   │   │   ├── client.py   # XR12 asyncio UDP transport, keepalive & state controller
