@@ -271,6 +271,19 @@ Everything the console does is also available over HTTP and WebSocket. The full,
 | PPT / windows | `POST /action/{name}`: `download_ppt`, `display_hymn`, `goto_ppt`, `toggle_ppt_hymn`, `ppt_first`, `ppt_previous`, `ppt_next`, `ppt_last`, `kill_tasks` |
 | Live updates | WebSocket `/ws`: sends the full state on connect, then every change. Logged-in clients can send the same commands as JSON `{"action": ...}`. |
 
-### Packaging as an .exe
+### Packaging as a Windows installer
 
-The app supports a PyInstaller build. When it runs as an `.exe`, `config.json`, `credentials.json` and `token_*.pickle` are read from the folder that holds the `.exe`. A `hymn/` folder placed next to the `.exe` is used instead of the bundled copy. The build configuration is not in this repository. If it names Python modules, they are now `app.devices.xr12`, `app.devices.gostream` and `app.services.ppt_download`.
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Version 1.0.0
+```
+
+The script creates its own virtual environment (`.build-venv`), builds `dist\OneBooth\OneBooth.exe` with PyInstaller (`packaging/OneBooth.spec`), then builds `dist\OneBooth-Setup-1.0.0.exe` with [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`packaging/OneBooth.iss`). Install Inno Setup first with `winget install JRSoftware.InnoSetup`.
+
+The installer is for 64-bit Windows 10 or 11 and asks for administrator rights. It:
+
+- installs to `C:\Apps\OneBooth`, so the default lyrics folder is `C:\Apps\lyrics`;
+- lets every user write to that folder, because `config.json` and the Google sign-in are saved there;
+- adds a Windows Firewall rule so iPads and phones can connect;
+- adds Start menu and desktop shortcuts, and optionally starts OneBooth when Windows starts.
+
+Python doesn't need to be installed on the booth PC. When the app runs as an `.exe`, `config.json`, `credentials.json` and `token_*.pickle` are read from the folder that holds the `.exe`, and a `hymn/` folder placed next to the `.exe` is used instead of the bundled copy. Uninstalling leaves `config.json` and the sign-in files in place.
