@@ -93,6 +93,9 @@ def test_real_hardware_tcp_commands():
         assert cmds[3].id == "keyType" and cmds[3].value == [0, "PIP"]
         assert cmds[4].id == "keyOnAir" and cmds[4].value == [0, True]
         assert cmds[5].id == "pipSize" and cmds[5].value == [0, 50]
+        # Position is re-sent for the new size so the PiP stays in its corner (bottom_right, 50%).
+        assert cmds[6].id == "pipXPosition" and cmds[6].value == [0, 7.5]
+        assert cmds[7].id == "pipYPosition" and cmds[7].value == [0, 4.0]
 
         # Simulate hardware cutTransition PUS echo after optimistic cut()
         client.state.pgm = 1
@@ -204,6 +207,40 @@ def test_client_streaming_control():
         assert client.state.streaming is False
 
         await client.stop()
+
+    asyncio.run(_run())
+
+
+def test_client_detects_switcher_closing_connection():
+    """When the switcher closes the socket, the client must report itself offline."""
+    async def _run():
+        accepted = asyncio.Event()
+
+        async def handle(reader, writer):
+            accepted.set()
+            await asyncio.sleep(0.05)
+            writer.close()
+
+        server = await asyncio.start_server(handle, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        events = []
+        client = OseeGoStreamClient(ip="127.0.0.1", port=port, reconnect_interval=60)
+        client.add_listener(lambda payload: events.append(payload["type"]))
+        await client.start()
+        try:
+            await asyncio.wait_for(accepted.wait(), 2)
+            for _ in range(100):
+                if "disconnected" in events:
+                    break
+                await asyncio.sleep(0.02)
+            assert "disconnected" in events
+            assert client.state.connected is False
+            assert client._writer is None
+            assert await client.set_pgm(2) is False
+        finally:
+            await client.stop()
+            server.close()
+            await server.wait_closed()
 
     asyncio.run(_run())
 

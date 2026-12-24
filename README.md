@@ -55,6 +55,15 @@ Open your browser at:
 To access the controller from an **iPad, tablet, or smartphone** on the same Wi-Fi, open:
 `http://<YOUR_COMPUTER_LOCAL_IP>:5050` (e.g. `http://192.168.1.50:5050`).
 
+### 3. Console PIN
+
+The control pages (`/`, `/hymn/main.html`, `/hymn/control.html`) ask for a PIN once per browser. Every command that changes something (mixer, PPT, hymn, GoStream) needs that login. The PIN is the `pin` value in `config.json`. It is generated on first run and printed in the server log at startup.
+
+- The projector display (`/hymn/display.html`), lyrics pages and read-only state endpoints work without a login.
+- To log out every device, change `pin` in `config.json` and restart.
+- After 5 wrong PINs, that device must wait 60 seconds before trying again.
+- Requests from other websites are refused. The session cookie is `SameSite=Strict`, and write requests and `/ws` check the `Origin` header.
+
 ---
 
 ## Connecting to Your Behringer XR12
@@ -132,8 +141,9 @@ Interactive API documentation with live execution is available at:
 
 ## Running Automated Tests
 
-Run the test suite:
+Install the test dependencies, then run the test suite:
 ```bash
+pip install -r requirements-dev.txt
 python3 test_app.py
 ```
 Outputs:

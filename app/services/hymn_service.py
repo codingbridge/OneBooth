@@ -13,6 +13,7 @@ SCROLL_CMDS = {"up", "down", "top", "bottom", "hold-up", "hold-down", "stop"}
 class HymnService:
     def __init__(self, default_num: str = "901"):
         self._lock = threading.Lock()
+        self.lyrics_dir = LYRICS_DIR
         self._state = {"num": default_num, "seq": 0}
         self._scroll_events = deque(maxlen=100)
         self._history = deque(maxlen=10)
@@ -32,6 +33,10 @@ class HymnService:
         # 1-3 digits, optionally followed by 'B'; empty clears the display
         if clean_num and not re.fullmatch(r"\d{1,3}B?", clean_num):
             return False, "Invalid hymn number format", {}
+        # display.html loads /lyrics/hymn<num>.html with leading zeros stripped;
+        # refuse numbers without a lyrics file instead of projecting "File not found".
+        if clean_num and clean_num.lstrip("0") not in self.get_valid_hymns():
+            return False, f"Hymn {clean_num} not found", {}
 
         with self._lock:
             self._state["num"] = clean_num
@@ -81,7 +86,7 @@ class HymnService:
 
     def get_valid_hymns(self) -> List[str]:
         nums = []
-        lyrics_path = str(LYRICS_DIR)
+        lyrics_path = str(self.lyrics_dir)
         try:
             if os.path.exists(lyrics_path):
                 for name in os.listdir(lyrics_path):

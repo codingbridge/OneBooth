@@ -5,6 +5,7 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional, Set
+from urllib.parse import parse_qs, quote
 
 from fastapi import (
     FastAPI,
@@ -16,10 +17,18 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+)
 from fastapi.staticfiles import StaticFiles
 
+from app import auth
 from app.config import (
+    APP_CONFIG,
     BASE_DIR,
     BUNDLE_DIR,
     GOSTREAM_IP,
@@ -123,6 +132,7 @@ async def lifespan(app: FastAPI):
     await gostream.start()
 
     logger.info(f"AudioControl Service initialized on port {WEB_PORT} (XR12 & GoStream).")
+    logger.info(f"Console PIN: {APP_CONFIG.get('pin')} (set \"pin\" in config.json to change it)")
     yield
     # Shutdown
     await xr12.stop()
@@ -137,12 +147,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# All pages are served from this app, so cross-origin access is limited to
+# read-only GETs (e.g. lyrics/state polled from an OBS browser source).
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET"],
 )
 
 STATIC_DIR = BUNDLE_DIR / "app" / "static"
@@ -155,6 +166,63 @@ async def add_no_cache_headers(request: Request, call_next):
     if request.url.path == "/" or request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
+
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+@app.middleware("http")
+async def require_pin(request: Request, call_next):
+    """Require the PIN session for control pages and every state-changing request."""
+    path = request.url.path
+    if path == "/login":
+        return await call_next(request)
+    if request.method in SAFE_METHODS:
+        if path in auth.PROTECTED_PAGES and not auth.is_authenticated(request):
+            return RedirectResponse(f"/login?next={quote(path)}", status_code=303)
+        return await call_next(request)
+    if not auth.origin_allowed(request):
+        return JSONResponse({"detail": "Cross-origin request refused"}, status_code=403)
+    if not auth.is_authenticated(request):
+        return JSONResponse({"detail": "PIN login required"}, status_code=401)
+    return await call_next(request)
+
+
+# --- PIN Login ---
+
+@app.get("/login", response_class=HTMLResponse)
+async def get_login(next: str = "/"):
+    return HTMLResponse(auth.login_page(auth.safe_next(next)))
+
+
+@app.post("/login")
+async def post_login(request: Request):
+    form = parse_qs((await request.body()).decode("utf-8", "replace"))
+    pin = (form.get("pin") or [""])[0]
+    next_path = auth.safe_next((form.get("next") or ["/"])[0])
+    ip = request.client.host if request.client else "unknown"
+
+    if not auth.origin_allowed(request):
+        return HTMLResponse(auth.login_page(next_path, "Cross-origin login refused"), status_code=403)
+    wait = auth.lockout_remaining(ip)
+    if wait:
+        return HTMLResponse(
+            auth.login_page(next_path, f"尝试次数过多，请 {wait} 秒后再试 / Too many attempts, wait {wait}s"),
+            status_code=429,
+        )
+    if not auth.check_pin(ip, pin):
+        logger.warning(f"Failed PIN login from {ip}")
+        return HTMLResponse(auth.login_page(next_path, "PIN 错误 / Wrong PIN"), status_code=401)
+
+    resp = RedirectResponse(next_path, status_code=303)
+    resp.set_cookie(
+        auth.COOKIE_NAME,
+        auth.session_token(),
+        max_age=auth.COOKIE_MAX_AGE,
+        httponly=True,
+        samesite="strict",
+    )
+    return resp
 
 
 # --- Special / Legacy Hymn Routes (must precede static mounts) ---
@@ -597,6 +665,12 @@ async def update_gostream_settings(request: Request):
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+    # Anyone on the page's own origin may listen (the projector display does);
+    # only a PIN session may send commands.
+    if not auth.origin_allowed(websocket):
+        await websocket.close(code=1008)
+        return
+    authed = auth.is_authenticated(websocket)
     await websocket.accept()
     q: asyncio.Queue = asyncio.Queue()
     client_queues.add(q)
@@ -637,6 +711,10 @@ async def websocket_endpoint(websocket: WebSocket):
             try:
                 data = json.loads(text)
                 action = data.get("action")
+
+                if not authed and action != "ping":
+                    q.put_nowait(json.dumps({"type": "auth_required"}))
+                    continue
 
                 # --- Audio Actions ---
                 if action == "set_channel_fader":
@@ -692,6 +770,8 @@ async def websocket_endpoint(websocket: WebSocket):
                             "type": "hymn_update",
                             "data": payload,
                         })
+                    else:
+                        q.put_nowait(json.dumps({"type": "hymn_error", "data": {"num": num, "message": msg}}))
 
                 elif action == "scroll_hymn":
                     direction = str(data.get("direction", ""))

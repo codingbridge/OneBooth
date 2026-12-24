@@ -1,4 +1,5 @@
 fastapi>=0.100.0
+python-multipart  # needed by FastAPI Form() in /api/hymn and /api/scroll
 uvicorn>=0.20.0
 websockets>=11.0
 pydantic>=2.0.0

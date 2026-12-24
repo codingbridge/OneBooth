@@ -11,6 +11,13 @@ PPT_COM_METHODS = {
     "ppt_next": "Next",
     "ppt_last": "Last",
 }
+# Window title of hymn/display.html. Kept unique so book.html ("Display Lyrics")
+# or the control pages are never mistaken for the projector display.
+DISPLAY_WINDOW_TITLE = "Hymn Projector Display"
+
+# taskkill exit code when no process matched (the message text is localized).
+TASKKILL_NOT_FOUND = 128
+
 PPT_KEYS = {
     "ppt_first": "home",
     "ppt_previous": "left",
@@ -34,33 +41,101 @@ class PptService:
         except OSError:
             return False
 
-    def activate_window(self, title_substring: str) -> bool:
+    _user32_dll = None
+
+    @classmethod
+    def _user32(cls):
+        """A private user32 handle with HWND-safe signatures (leaves ctypes.windll as is)."""
+        if cls._user32_dll is not None:
+            return cls._user32_dll
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32")
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.FindWindowW.restype = wintypes.HWND
+        user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+        for name in ("SetForegroundWindow", "BringWindowToTop", "IsIconic"):
+            getattr(user32, name).argtypes = [wintypes.HWND]
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.SetWindowPos.argtypes = [
+            wintypes.HWND, wintypes.HWND,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT,
+        ]
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.c_void_p]
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+        cls._user32_dll = user32
+        return user32
+
+    def _force_foreground(self, hwnd) -> bool:
+        """
+        Bring hwnd to the front and report whether it really is the foreground window.
+
+        This server runs in the background and usually did not receive the last
+        input, so Windows' foreground lock refuses a plain SetForegroundWindow.
+        Attaching to the current foreground thread and pressing ALT lifts it.
+        """
+        import ctypes
+
+        user32 = self._user32()
+        kernel32 = ctypes.windll.kernel32
+        hwnd = int(hwnd)
+
+        user32.ShowWindow(hwnd, 9 if user32.IsIconic(hwnd) else 5)  # SW_RESTORE / SW_SHOW
+        if (user32.GetForegroundWindow() or 0) == hwnd:
+            return True
+
+        cur_tid = kernel32.GetCurrentThreadId()
+        fg = user32.GetForegroundWindow()
+        fg_tid = user32.GetWindowThreadProcessId(fg, None) if fg else 0
+        attached = bool(fg_tid and fg_tid != cur_tid and user32.AttachThreadInput(cur_tid, fg_tid, True))
+        try:
+            user32.keybd_event(0x12, 0, 0, 0)  # ALT down
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+            user32.keybd_event(0x12, 0, 2, 0)  # ALT up
+            user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 3)  # HWND_TOPMOST
+            user32.SetWindowPos(hwnd, -2, 0, 0, 0, 0, 3)  # HWND_NOTOPMOST
+        finally:
+            if attached:
+                user32.AttachThreadInput(cur_tid, fg_tid, False)
+
+        for _ in range(10):
+            if (user32.GetForegroundWindow() or 0) == hwnd:
+                return True
+            time.sleep(0.02)
+        return False
+
+    @staticmethod
+    def _is_display_title(title: str) -> bool:
+        """True for the hymn display window ("<title>" or "<title> - Google Chrome")."""
+        return title == DISPLAY_WINDOW_TITLE or title.startswith(DISPLAY_WINDOW_TITLE + " - ")
+
+    def activate_display_window(self) -> Optional[bool]:
+        """
+        None: no display window is open. True/False: one was found and
+        bringing it to the front worked / failed.
+        """
         if platform.system() != "Windows":
-            return False
+            return None
 
         try:
-            import ctypes
             import pygetwindow as gw
-
-            user32 = ctypes.windll.user32
-
-            for win in gw.getAllWindows():
-                if title_substring.lower() in win.title.lower():
-                    try:
-                        hwnd = win._hWnd
-                        user32.keybd_event(0x12, 0, 0, 0)  # ALT down
-                        user32.SetForegroundWindow(hwnd)
-                        user32.keybd_event(0x12, 0, 2, 0)  # ALT up
-
-                        user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 3)  # HWND_TOPMOST
-                        user32.SetWindowPos(hwnd, -2, 0, 0, 0, 0, 3)  # HWND_NOTOPMOST
-                        user32.ShowWindow(hwnd, 5)  # SW_SHOW
-                    except Exception as e:
-                        print(f"Error activating window: {e}")
-                    return True
         except ImportError:
             print("pygetwindow is not installed.")
-        return False
+            return None
+
+        found = False
+        for win in gw.getAllWindows():
+            if self._is_display_title(win.title):
+                found = True
+                try:
+                    if self._force_foreground(win._hWnd):
+                        return True
+                except Exception as e:
+                    print(f"Error activating window: {e}")
+        return False if found else None
 
     def ppt_navigate_com(self, action_name: str) -> Tuple[str, int]:
         import pythoncom
@@ -82,15 +157,15 @@ class PptService:
             pythoncom.CoUninitialize()
 
     def ppt_navigate_keys(self, action_name: str) -> Tuple[str, int]:
-        import ctypes
         import pyautogui
 
-        user32 = ctypes.windll.user32
+        user32 = self._user32()
         hwnd = user32.FindWindowW("screenClass", None)
         if not hwnd:
             return "找不到正在运行的 PowerPoint 幻灯片放映", 404
-        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-        user32.SetForegroundWindow(hwnd)
+        # Never send arrow keys unless the slide show really is in front.
+        if not self._force_foreground(hwnd):
+            return "无法切换到 PowerPoint 幻灯片放映窗口，未发送按键", 500
         time.sleep(0.1)
         pyautogui.press(PPT_KEYS[action_name])
         return "已切换幻灯片", 200
@@ -108,27 +183,26 @@ class PptService:
     def goto_ppt(self) -> Tuple[str, int]:
         sys_plat = platform.system()
         if sys_plat == "Windows":
-            import ctypes
-
-            user32 = ctypes.windll.user32
-            hwnd = user32.FindWindowW("screenClass", None)
+            hwnd = self._user32().FindWindowW("screenClass", None)
             if hwnd:
-                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-                user32.SetForegroundWindow(hwnd)
-                return "已切换到 PowerPoint 幻灯片放映", 200
+                if self._force_foreground(hwnd):
+                    return "已切换到 PowerPoint 幻灯片放映", 200
+                return "无法切换到 PowerPoint 幻灯片放映窗口", 500
 
+            found = False
             try:
                 import pygetwindow as gw
 
-                for title in gw.getAllTitles():
-                    t = title.lower()
+                for win in gw.getAllWindows():
+                    t = win.title.lower()
                     if "powerpoint" in t or "幻灯片" in t or "slide show" in t:
-                        win = gw.getWindowsWithTitle(title)[0]
-                        win.restore()
-                        win.activate()
-                        return "已切换到 PowerPoint 编辑器", 200
+                        found = True
+                        if self._force_foreground(win._hWnd):
+                            return "已切换到 PowerPoint 编辑器", 200
             except Exception:
                 pass
+            if found:
+                return "无法切换到 PowerPoint 窗口", 500
             return "找不到正在运行的 PowerPoint 窗口", 404
 
         elif sys_plat == "Darwin":
@@ -141,11 +215,11 @@ class PptService:
 
     def display_hymn(self, port: int = 5050) -> Tuple[str, int]:
         try:
-            success = self.activate_window("tca.to/newhymn") or self.activate_window(
-                "Display Lyrics"
-            )
-            if success:
+            activated = self.activate_display_window()
+            if activated:
                 return "已切换到现有的诗歌显示窗口", 200
+            if activated is False:
+                return "无法切换到诗歌显示窗口", 500
 
             url = f"http://localhost:{port}/hymn/display.html"
             sys_plat = platform.system()
@@ -166,21 +240,20 @@ class PptService:
         sys_plat = platform.system()
         if sys_plat == "Windows":
             try:
-                import ctypes
                 import pygetwindow as gw
 
-                user32 = ctypes.windll.user32
-                fg_hwnd = user32.GetForegroundWindow()
+                fg_hwnd = self._user32().GetForegroundWindow() or 0
                 fg_title = ""
                 for win in gw.getAllWindows():
                     if win._hWnd == fg_hwnd:
-                        fg_title = win.title.lower()
+                        fg_title = win.title
                         break
 
-                if "powerpoint" in fg_title or "slide show" in fg_title or "幻灯片" in fg_title:
+                fg_lower = fg_title.lower()
+                if "powerpoint" in fg_lower or "slide show" in fg_lower or "幻灯片" in fg_lower:
                     self._last_active_proj = "hymn"
                     return self.display_hymn(port)
-                elif "lyrics" in fg_title or "chrome" in fg_title or "hymn" in fg_title or "诗歌" in fg_title:
+                elif self._is_display_title(fg_title):
                     self._last_active_proj = "ppt"
                     return self.goto_ppt()
             except Exception:
@@ -218,11 +291,7 @@ class PptService:
 
                 if result.returncode == 0:
                     messages.append(f"已关闭 {friendly_name} 进程")
-                elif (
-                    "not found" in stderr.lower()
-                    or "no instance" in stderr.lower()
-                    or "not running" in stderr.lower()
-                ):
+                elif result.returncode == TASKKILL_NOT_FOUND:
                     messages.append(f"{friendly_name} 未运行")
                 else:
                     success = False

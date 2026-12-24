@@ -236,6 +236,8 @@ class OseeGoStreamClient:
                     asyncio.open_connection(self.ip, self.port),
                     timeout=5.0,
                 )
+                # Drop any partial packet left over from the previous connection.
+                self._rx_buffer = PacketStreamBuffer()
                 self.state.connected = True
                 self._protocol_version = 2
                 self._saw_v2_marker = False
@@ -248,17 +250,20 @@ class OseeGoStreamClient:
                 # Query initial switcher status
                 await self._query_initial_state()
 
-                # Process incoming bytes
+                # Process incoming bytes until the switcher closes the socket
                 await self._read_stream()
+                reason = "Connection closed by switcher"
 
             except asyncio.CancelledError:
                 break
             except Exception as e:
-                if self.state.connected:
-                    self.state.connected = False
-                    self._log_event(f"Connection lost: {e}", direction="system")
-                    self._notify("disconnected")
-                await self._close_transport()
+                reason = f"Connection lost: {e}"
+
+            if self.state.connected:
+                self.state.connected = False
+                self._log_event(reason, direction="system")
+                self._notify("disconnected")
+            await self._close_transport()
 
             if self._running:
                 await asyncio.sleep(self.reconnect_interval)
@@ -730,4 +735,8 @@ class OseeGoStreamClient:
         else:
             size_val = {"small": 25, "medium": 33, "large": 50}.get(size_str, 25)
             cmd = GoStreamCommand(id="pipSize", type=CommandType.SET, value=[0, size_val])
-        return await self.send_command(cmd)
+        if not await self.send_command(cmd):
+            return False
+        # The corner coordinates depend on the size, so re-send the position.
+        self.state.pip_size = size_str
+        return await self.set_pip_position(self.state.pip_position)

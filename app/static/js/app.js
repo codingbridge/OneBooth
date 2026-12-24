@@ -21,6 +21,17 @@ const state = {
 
 const NUM_CHANNELS = 6;
 let ws = null;
+
+// Send the browser to the PIN page when the session is missing or no longer valid.
+function goToLogin() {
+    location.href = "/login?next=" + encodeURIComponent(location.pathname);
+}
+const rawFetch = window.fetch.bind(window);
+window.fetch = async (...args) => {
+    const res = await rawFetch(...args);
+    if (res.status === 401) goToLogin();
+    return res;
+};
 let isDraggingFader = false;
 let activeDragChannel = null; // null for main, or 1..6
 let lastSendTime = 0;
@@ -66,6 +77,10 @@ function sendWs(payload) {
 }
 
 function handleIncomingMessage(msg) {
+    if (msg.type === "auth_required") {
+        goToLogin();
+        return;
+    }
     if (msg.type === "full_state") {
         const full = msg.data;
         state.ip = full.status.ip;
@@ -112,6 +127,8 @@ function handleIncomingMessage(msg) {
         state.deviceName = st.device_name;
         state.ip = st.ip;
         updateStatusBadge(st.connected, st.mock_mode, st.device_name, st.ip);
+    } else if (msg.type === "hymn_error") {
+        showToast(`诗歌 ${msg.data.num} 未发送 / not sent: ${msg.data.message}`);
     } else if (msg.type === "hymn_update" || msg.type === "hymn_state") {
         const data = msg.data;
         if (data) {
@@ -315,6 +332,8 @@ function setupSingleFader(chId) {
     const cap = document.getElementById(`fader-cap-${chId}`);
     if (!container || !cap) return;
 
+    let dragValue = null; // last value the user dragged to
+
     const handlePointerMove = (e) => {
         if (!isDraggingFader || activeDragChannel !== chId) return;
 
@@ -330,6 +349,7 @@ function setupSingleFader(chId) {
         }
 
         updateFaderPosition(chId, normalized);
+        dragValue = normalized;
 
         const now = Date.now();
         if (now - lastSendTime > THROTTLE_MS) {
@@ -383,6 +403,7 @@ function setupSingleFader(chId) {
         }
 
         updateFaderPosition(chId, normalized);
+        dragValue = normalized;
 
         sendWs({
             action: "set_channel_fader",
@@ -391,9 +412,22 @@ function setupSingleFader(chId) {
         });
     });
 
+    // A cancelled pointer (OS gesture, notification) has no real drop point and
+    // may report 0,0: end the drag and keep the last dragged-to value.
+    const handlePointerCancel = (e) => {
+        if (isDraggingFader && activeDragChannel === chId) {
+            isDraggingFader = false;
+            activeDragChannel = null;
+            try { container.releasePointerCapture(e.pointerId); } catch (_) { }
+            if (dragValue !== null) {
+                sendWs({ action: "set_channel_fader", channel: chId, value: dragValue });
+            }
+        }
+    };
+
     container.addEventListener("pointermove", handlePointerMove);
     container.addEventListener("pointerup", handlePointerUp);
-    container.addEventListener("pointercancel", handlePointerUp);
+    container.addEventListener("pointercancel", handlePointerCancel);
 
     // Mouse wheel micro adjustments
     container.addEventListener("wheel", (e) => {
@@ -417,6 +451,8 @@ function setupMainFader() {
     const cap = document.getElementById("fader-cap-main");
     if (!container || !cap) return;
 
+    let dragValue = null; // last value the user dragged to
+
     const handlePointerMove = (e) => {
         if (!isDraggingFader || activeDragChannel !== null) return;
 
@@ -425,6 +461,7 @@ function setupMainFader() {
         const normalized = Math.max(0.0, Math.min(1.0, offsetX / rect.width));
 
         updateMainFaderPosition(normalized);
+        dragValue = normalized;
 
         const now = Date.now();
         if (now - lastSendTime > THROTTLE_MS) {
@@ -462,6 +499,7 @@ function setupMainFader() {
         const normalized = Math.max(0.0, Math.min(1.0, offsetX / rect.width));
 
         updateMainFaderPosition(normalized);
+        dragValue = normalized;
 
         sendWs({
             action: "set_main_fader",
@@ -469,9 +507,20 @@ function setupMainFader() {
         });
     });
 
+    // See setupSingleFader: never derive a level from a cancel's coordinates.
+    const handlePointerCancel = (e) => {
+        if (isDraggingFader && activeDragChannel === null) {
+            isDraggingFader = false;
+            try { container.releasePointerCapture(e.pointerId); } catch (_) { }
+            if (dragValue !== null) {
+                sendWs({ action: "set_main_fader", value: dragValue });
+            }
+        }
+    };
+
     container.addEventListener("pointermove", handlePointerMove);
     container.addEventListener("pointerup", handlePointerUp);
-    container.addEventListener("pointercancel", handlePointerUp);
+    container.addEventListener("pointercancel", handlePointerCancel);
 
     container.addEventListener("wheel", (e) => {
         e.preventDefault();
@@ -587,6 +636,7 @@ function setupSingleGainKnob(chId) {
     let isDraggingGain = false;
     let startY = 0;
     let startGain = 0.5;
+    let dragGain = null; // last value the user dragged to
 
     const handlePointerMove = (e) => {
         if (!isDraggingGain) return;
@@ -595,6 +645,7 @@ function setupSingleGainKnob(chId) {
 
         if (state.channels[chId]) state.channels[chId].gain = newGain;
         updateGainKnob(chId, newGain);
+        dragGain = newGain;
 
         const now = Date.now();
         if (now - lastSendTime > THROTTLE_MS) {
@@ -626,12 +677,24 @@ function setupSingleGainKnob(chId) {
         isDraggingGain = true;
         startY = e.clientY;
         startGain = state.channels[chId] && state.channels[chId].gain !== undefined ? state.channels[chId].gain : 0.5;
+        dragGain = null;
         try { container.setPointerCapture(e.pointerId); } catch (_) { }
     });
 
+    // See setupSingleFader: a cancel's clientY is not a real position.
+    const handlePointerCancel = (e) => {
+        if (isDraggingGain) {
+            isDraggingGain = false;
+            try { container.releasePointerCapture(e.pointerId); } catch (_) { }
+            if (dragGain !== null) {
+                sendWs({ action: "set_channel_gain", channel: chId, value: dragGain });
+            }
+        }
+    };
+
     container.addEventListener("pointermove", handlePointerMove);
     container.addEventListener("pointerup", handlePointerUp);
-    container.addEventListener("pointercancel", handlePointerUp);
+    container.addEventListener("pointercancel", handlePointerCancel);
 
     container.addEventListener("wheel", (e) => {
         e.preventDefault();
@@ -835,9 +898,17 @@ function setupHymnInteractions() {
         const direction = btn.dataset.scrollDirection;
         let holdTimer = null;
         let didHold = false;
+        let pressed = false;
 
-        const startHold = () => {
+        const startHold = (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            e.preventDefault();
+            clearTimeout(holdTimer);
             didHold = false;
+            pressed = true;
+            // Capture so the release is seen even if the pointer leaves the
+            // button; otherwise a continuous scroll would never be stopped.
+            try { btn.setPointerCapture(e.pointerId); } catch (_) { }
             holdTimer = setTimeout(() => {
                 didHold = true;
                 sendScrollCommand("hold-" + direction);
@@ -845,6 +916,8 @@ function setupHymnInteractions() {
         };
 
         const stopHold = () => {
+            if (!pressed) return; // pointerup and lostpointercapture both arrive
+            pressed = false;
             clearTimeout(holdTimer);
             if (didHold) {
                 sendScrollCommand("stop");
@@ -852,13 +925,17 @@ function setupHymnInteractions() {
         };
 
         btn.addEventListener("pointerdown", startHold);
-        btn.addEventListener("pointerup", (e) => {
-            stopHold();
-            if (!didHold) {
-                sendScrollCommand(direction);
-            }
-        });
+        btn.addEventListener("pointerup", stopHold);
         btn.addEventListener("pointercancel", stopHold);
+        btn.addEventListener("lostpointercapture", stopHold);
+        // A short press scrolls one step; click only fires for a release on the button.
+        btn.addEventListener("click", () => {
+            if (didHold) {
+                didHold = false;
+                return;
+            }
+            sendScrollCommand(direction);
+        });
         btn.addEventListener("contextmenu", (e) => e.preventDefault());
     });
 }

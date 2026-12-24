@@ -2,7 +2,10 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from app import auth
 from app.main import app, gostream
+
+AUTH_COOKIES = {auth.COOKIE_NAME: auth.session_token()}
 
 @pytest.fixture(autouse=True)
 def setup_mock_gostream():
@@ -12,7 +15,7 @@ def setup_mock_gostream():
     gostream.state.mock_mode = True
 
 def test_app_gostream_status():
-    with TestClient(app) as client:
+    with TestClient(app, cookies=AUTH_COOKIES) as client:
         res = client.get("/api/gostream/status")
         assert res.status_code == 200
         data = res.json()
@@ -22,7 +25,7 @@ def test_app_gostream_status():
         assert "pip_enabled" in data
 
 def test_app_gostream_pgm_pvw_cut_auto():
-    with TestClient(app) as client:
+    with TestClient(app, cookies=AUTH_COOKIES) as client:
         # PGM switch
         res = client.post("/api/gostream/pgm/3")
         assert res.status_code == 200
@@ -50,7 +53,7 @@ def test_app_gostream_pgm_pvw_cut_auto():
         assert res.json()["pvw"] == 4
 
 def test_app_gostream_streaming():
-    with TestClient(app) as client:
+    with TestClient(app, cookies=AUTH_COOKIES) as client:
         # Start stream
         res = client.post("/api/gostream/stream/start")
         assert res.status_code == 200
@@ -62,7 +65,7 @@ def test_app_gostream_streaming():
         assert res.json()["streaming"] is False
 
 def test_app_gostream_pip():
-    with TestClient(app) as client:
+    with TestClient(app, cookies=AUTH_COOKIES) as client:
         # Toggle PiP
         res = client.post("/api/gostream/pip/toggle")
         assert res.status_code == 200
@@ -84,7 +87,7 @@ def test_app_gostream_pip():
 
 
 def test_app_gostream_pip_auto_tracks_opposite_cam():
-    with TestClient(app) as client:
+    with TestClient(app, cookies=AUTH_COOKIES) as client:
         # CAM 1 on PGM -> PiP source becomes CAM 2
         res = client.post("/api/gostream/pgm/1")
         assert res.status_code == 200

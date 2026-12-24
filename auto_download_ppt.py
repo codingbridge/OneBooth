@@ -35,7 +35,9 @@ BASE_DIR = (
 
 DEFAULTS = {
     "drive_folder_id": "1KOApbFcXt-k2I3DoPz44uumle_Lfld6Q",
-    "keywords": ["chin", "chinese", "chn", "ch"],
+    # Drive's "name contains" matches word prefixes, so keep these specific:
+    # a bare "ch" would also match Church, Christmas, Chapel, ...
+    "keywords": ["chin", "chinese", "chn"],
     "download_folder": r"C:\Apps\WeeklyPPT",
     "hymn_files": ["hymn902.html", "hymn905.html"],
     "lyrics_dir": "../lyrics",
@@ -81,6 +83,30 @@ def normalize_filename(filename):
         digest = hashlib.md5(name.encode('utf-8')).hexdigest()[:8]
         ascii_name = (ascii_name or "file") + "_" + digest
     return ascii_name + ext
+
+
+def safe_local_name(drive_name, required_ext=None):
+    """
+    Turn a Drive file name into a plain file name that stays inside its folder.
+    Drive allows '/' and '..' in names, so drop any directory part. With
+    required_ext, force that extension so a file is never saved as e.g. '.bat'.
+    """
+    name = os.path.basename(str(drive_name).replace("\\", "/"))
+    name = re.sub(r'[<>:"|?*\x00-\x1f]', '_', name).strip(' .')
+    if name in ("", ".", ".."):
+        name = "download"
+    if required_ext and os.path.splitext(name)[1].lower() != required_ext:
+        name = os.path.splitext(name)[0] + required_ext
+    return name
+
+
+def local_path_in(folder, name):
+    """Join folder/name and refuse anything that resolves outside folder."""
+    root = os.path.realpath(folder)
+    path = os.path.realpath(os.path.join(root, name))
+    if os.path.dirname(path) != root:
+        raise ValueError(f"refusing to write outside {root}: {name!r}")
+    return path
 
 
 def drive_escape(value):
@@ -199,7 +225,8 @@ def download_html_file(service, file):
     if not os.path.exists(DOWNLOAD_FOLDER):
         os.makedirs(DOWNLOAD_FOLDER)
 
-    file_path = os.path.join(DOWNLOAD_FOLDER, file['name'])
+    local_name = safe_local_name(file['name'], '.html')
+    file_path = local_path_in(DOWNLOAD_FOLDER, local_name)
     request = service.files().get_media(fileId=file['id'])
     
     # Use 'with' to ensure the file handle is closed before renaming
@@ -214,17 +241,17 @@ def download_html_file(service, file):
 
     # Copy files to the sibling lyrics folder.
     os.makedirs(LYRICS_FOLDER, exist_ok=True)
-    target_path = os.path.join(LYRICS_FOLDER, file['name'])
+    target_path = local_path_in(LYRICS_FOLDER, local_name)
     shutil.copy(file_path, target_path)
     print(f"✅ copied to: {target_path}")
         
     return file_path
 
-def download_file(service, file):
+def download_file(service, file, required_ext):
     if not os.path.exists(DOWNLOAD_FOLDER):
         os.makedirs(DOWNLOAD_FOLDER)
 
-    file_path = os.path.join(DOWNLOAD_FOLDER, file['name'])
+    file_path = local_path_in(DOWNLOAD_FOLDER, safe_local_name(file['name'], required_ext))
     request = service.files().get_media(fileId=file['id'])
     
     # Use 'with' to ensure the file handle is closed before renaming
@@ -327,14 +354,14 @@ def main():
     # 1. 优先尝试查找 PPTX
     file = find_latest_pptx_file(service)
     if file:
-        path = download_file(service, file)
+        path = download_file(service, file, '.pptx')
 
     else:
         # 2. 如果没有 PPTX，则查找 PDF 并转换
         print("ℹ️ no PPTX found, search for PDF...")
         file = find_latest_pdf_file(service)
         if file:
-            pdf_path = download_file(service, file)
+            pdf_path = download_file(service, file, '.pdf')
             path = convert_pdf_to_pptx(pdf_path)
         else:
             print("❌ no file found")

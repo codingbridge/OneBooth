@@ -515,6 +515,16 @@
     </div>
 
     <script>
+        // Send the browser to the PIN page when the session is missing or no longer valid.
+        const rawFetch = window.fetch.bind(window);
+        window.fetch = async (...args) => {
+            const res = await rawFetch(...args);
+            if (res.status === 401) {
+                location.href = '/login?next=' + encodeURIComponent(location.pathname);
+            }
+            return res;
+        };
+
         let displayNum = document.getElementById('displayNum');
         // Keypad logic
         document.querySelectorAll('#keypad button').forEach(btn => {

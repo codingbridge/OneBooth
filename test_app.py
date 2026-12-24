@@ -10,10 +10,19 @@ Tests:
 - Real-time WebSocket bidirectional synchronization (Mixer, Hymn, and PPT events)
 """
 
+import subprocess
+import tempfile
 import unittest
-from starlette.testclient import TestClient
+from pathlib import Path
+from unittest import mock
 
+from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from app import auth
 from app.main import app, xr12
+from app.services.hymn_service import hymn_service
+from app.services.ppt_service import DISPLAY_WINDOW_TITLE, ppt_service
 from app.osc import (
     build_osc_message,
     db_to_fader,
@@ -62,11 +71,37 @@ class TestOSC(unittest.TestCase):
 
 class TestAudioAndMediaRoutes(unittest.TestCase):
     def setUp(self):
-        self.client_context = TestClient(app)
+        # Hymns can only be selected when their lyrics file exists.
+        self.lyrics_tmp = tempfile.TemporaryDirectory()
+        for num in ("902", "905", "12B"):
+            Path(self.lyrics_tmp.name, f"hymn{num}.html").write_text("<p>lyrics</p>", encoding="utf-8")
+        self.saved_lyrics_dir = hymn_service.lyrics_dir
+        hymn_service.lyrics_dir = Path(self.lyrics_tmp.name)
+
+        self.client_context = TestClient(app, cookies={auth.COOKIE_NAME: auth.session_token()})
         self.client = self.client_context.__enter__()
 
     def tearDown(self):
         self.client_context.__exit__(None, None, None)
+        hymn_service.lyrics_dir = self.saved_lyrics_dir
+        self.lyrics_tmp.cleanup()
+
+    def test_unknown_hymn_is_not_projected(self):
+        self.client.post("/api/hymn", data={"num": "902"})
+        resp = self.client.post("/api/hymn", data={"num": "123"})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(self.client.get("/hymn/displaynum.txt").text, "902")
+
+        # Leading zeros are stripped by display.html, so "012B" finds hymn12B.html.
+        self.assertEqual(self.client.post("/api/hymn", data={"num": "012B"}).status_code, 200)
+
+        with self.client.websocket_connect("/ws") as ws:
+            for _ in range(3):
+                ws.receive_json()  # initial snapshots
+            ws.send_json({"action": "set_hymn", "num": "123"})
+            err = ws.receive_json()
+            self.assertEqual(err["type"], "hymn_error")
+            self.assertEqual(err["data"]["num"], "123")
 
     def test_html_index(self):
         resp = self.client.get("/")
@@ -255,6 +290,97 @@ class TestAudioAndMediaRoutes(unittest.TestCase):
             ppt_msg = ws.receive_json()
             self.assertEqual(ppt_msg["type"], "ppt_status")
             self.assertEqual(ppt_msg["data"]["command"], "goto_ppt")
+
+
+class TestKillTasks(unittest.TestCase):
+    def test_not_running_on_localized_windows_is_not_an_error(self):
+        # Chinese Windows prints a translated message; exit code 128 means "not found".
+        not_found = subprocess.CompletedProcess([], 128, "", '错误: 没有找到进程 "POWERPNT.EXE"。')
+        killed = subprocess.CompletedProcess([], 0, "成功: 已终止进程。", "")
+        with mock.patch("app.services.ppt_service.platform.system", return_value="Windows"), \
+                mock.patch("app.services.ppt_service.subprocess.run", side_effect=[not_found, killed]):
+            msg, code = ppt_service.kill_tasks()
+        self.assertEqual(code, 200)
+        self.assertIn("PowerPoint 未运行", msg)
+
+    def test_real_failure_is_reported(self):
+        denied = subprocess.CompletedProcess([], 1, "", "错误: 拒绝访问。")
+        with mock.patch("app.services.ppt_service.platform.system", return_value="Windows"), \
+                mock.patch("app.services.ppt_service.subprocess.run", return_value=denied):
+            msg, code = ppt_service.kill_tasks()
+        self.assertEqual(code, 500)
+
+
+class TestDisplayWindowTitle(unittest.TestCase):
+    def test_only_the_projector_display_matches(self):
+        title = Path(__file__).with_name("hymn").joinpath("display.html").read_text(encoding="utf-8")
+        self.assertIn(f"<title>{DISPLAY_WINDOW_TITLE}</title>", title)
+        self.assertTrue(ppt_service._is_display_title("Hymn Projector Display - Google Chrome"))
+        for other in ("Display Lyrics - Google Chrome", "Hymnary Remote - Google Chrome",
+                      "TCAT Audio & Media Control - Google Chrome"):
+            self.assertFalse(ppt_service._is_display_title(other), other)
+
+
+class TestPinAuth(unittest.TestCase):
+    def setUp(self):
+        auth._failures.clear()
+        self.client_context = TestClient(app, follow_redirects=False)
+        self.client = self.client_context.__enter__()
+
+    def tearDown(self):
+        auth._failures.clear()
+        self.client_context.__exit__(None, None, None)
+
+    def test_write_routes_need_login(self):
+        for path in ("/api/main/mute?mute=true", "/action/invalid_action_xyz", "/api/gostream/stream/stop", "/api/hymn"):
+            self.assertEqual(self.client.post(path).status_code, 401, path)
+
+    def test_read_routes_stay_open(self):
+        self.assertEqual(self.client.get("/api/hymn/state").status_code, 200)
+        self.assertEqual(self.client.get("/hymn/displaynum.txt").status_code, 200)
+        self.assertEqual(self.client.get("/api/hymns").status_code, 200)
+
+    def test_control_pages_redirect_to_login(self):
+        for path in ("/", "/hymn/control.html", "/hymn/main.html"):
+            resp = self.client.get(path)
+            self.assertEqual(resp.status_code, 303, path)
+            self.assertTrue(resp.headers["location"].startswith("/login?next="), path)
+
+    def test_login_sets_session_cookie(self):
+        resp = self.client.post("/login", data={"pin": auth._pin(), "next": "/hymn/control.html"})
+        self.assertEqual(resp.status_code, 303)
+        self.assertEqual(resp.headers["location"], "/hymn/control.html")
+        self.assertIn("samesite=strict", resp.headers["set-cookie"].lower())
+        self.assertIn("httponly", resp.headers["set-cookie"].lower())
+        self.assertEqual(self.client.post("/api/main/mute?mute=false").status_code, 200)
+
+    def test_login_rejects_offsite_next(self):
+        resp = self.client.post("/login", data={"pin": auth._pin(), "next": "//evil.example/"})
+        self.assertEqual(resp.headers["location"], "/")
+
+    def test_wrong_pin_locks_out(self):
+        wrong = "x" + auth._pin()
+        for _ in range(auth.MAX_FAILURES):
+            self.assertEqual(self.client.post("/login", data={"pin": wrong}).status_code, 401)
+        # Even the right PIN is refused during the lockout.
+        self.assertEqual(self.client.post("/login", data={"pin": auth._pin()}).status_code, 429)
+
+    def test_cross_origin_post_refused_even_with_session(self):
+        self.client.cookies.set(auth.COOKIE_NAME, auth.session_token())
+        resp = self.client.post("/action/invalid_action_xyz", headers={"Origin": "http://evil.example"})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_websocket_without_login_can_listen_but_not_command(self):
+        with self.client.websocket_connect("/ws") as ws:
+            for _ in range(3):
+                ws.receive_json()  # initial snapshots
+            ws.send_json({"action": "set_main_mute", "mute": True})
+            self.assertEqual(ws.receive_json()["type"], "auth_required")
+
+    def test_websocket_from_other_origin_refused(self):
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect("/ws", headers={"Origin": "http://evil.example"}) as ws:
+                ws.receive_json()
 
 
 if __name__ == "__main__":
