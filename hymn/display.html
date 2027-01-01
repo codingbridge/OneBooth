@@ -258,9 +258,9 @@
                     // Extract title and keep only Chinese characters
                     const parser = new DOMParser();
                     const doc = parser.parseFromString(html, 'text/html');
-                    let fullTitle = doc.querySelector('title')?.innerText || '';
+                    let fullTitle = doc.title;
                     // Extract number from start and Chinese characters
-                    let numPart = fullTitle.match(/^\d+[\s.]*/)?.[0] || '';
+                    let numPart = (fullTitle.match(/^\d+[\s.]*/) || [''])[0];
                     let chinesePart = (fullTitle.match(/[\u4e00-\u9fa5]+/g) || []).join('');
                     title = (numPart + chinesePart).trim();
 

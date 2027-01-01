@@ -218,7 +218,10 @@ body {
 /* Level marks: "Normal" at 0 dB, with small lines at -5 and +5 */
 .level-marks {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   pointer-events: none;
 }
 
@@ -659,7 +662,10 @@ body {
 .modal-overlay {
   display: none;
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(4px);
   z-index: 100;
@@ -1579,6 +1585,22 @@ body {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+}
+
+/* iOS 12 has no aspect-ratio: padding gives the pictures their height */
+@supports not (aspect-ratio: 16 / 9) {
+  .scene-thumb::before,
+  .scene-inset::before {
+    content: "";
+    display: block;
+    padding-top: 56.25%;
+  }
+
+  .scene-thumb svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
 }
 
 .scene-name {

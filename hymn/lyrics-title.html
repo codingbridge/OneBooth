@@ -87,7 +87,7 @@
                     let html = await res.text();
                     const parser = new DOMParser();
                     const doc = parser.parseFromString(html, 'text/html');
-                    let rawTitle = doc.querySelector('title')?.innerText || '';
+                    let rawTitle = doc.title;
                     
                     // Clean up: Remove number prefix (e.g. "1. " or "185B. ")
                     rawTitle = rawTitle.replace(/^[0-9A-Z]+\.\s*/i, '').trim();
